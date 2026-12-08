@@ -125,7 +125,23 @@ rattler-build build -r recipes/ggml -m ci/pinning/conda_build_config.yaml -m rec
   The two-variant `libmujoco` design discussed in mujoco-feedstock #113/#129 is
   therefore probably not needed anymore: a `libmujoco-usd` + `mujoco-usd` pair of
   outputs depending on `openusd` looks sufficient. To be confirmed.
-* MuJoCo Studio/Filament: conda-forge has `filament` 1.81.1 (shared libraries,
-  `Filament::` CMake targets, `matc`), `imgui`, `implot`, `libwebp`, `sdl2`;
-  MuJoCo fetches Filament rc/1.81.0 and builds Dear ImGui/ImPlot from source
-  with its own backends, plus fonts.
+* MuJoCo Studio/Filament (not done yet). What was found in 4.1.0:
+  * conda-forge `filament` 1.81.1 has shared libraries, `Filament::` CMake
+    targets (`filament`, `image`, `ktxreader`, ...) and `matc`; MuJoCo fetches
+    Filament rc/1.81.0 and uses in-tree targets `filament`/`image`/`ktxreader`
+    and the `matc` executable: needs a `MUJOCO_USE_SYSTEM_FILAMENT` patch to
+    `cmake/third_party_deps/filament.cmake` + `src/render/filament`.
+  * Dear ImGui (with the SDL2/OpenGL3 backends), ImPlot and the fonts
+    (Atkinson Hyperlegible Mono/Next, Font Awesome) are fetched at configure
+    time: they can become extra recipe sources (+ `FETCHCONTENT_SOURCE_DIR_*`),
+    unless the conda-forge `imgui`/`implot` packages ship the backends.
+  * `libwebp` and `sdl2` are on conda-forge (Studio links `SDL2::SDL2-static`,
+    to be patched to `SDL2::SDL2`).
+  * the Studio Python extensions (`mujoco._render_filament`,
+    `mujoco.studio._studio`, `...dear_imgui`, `...implot`) link the static
+    `mujoco_studio_platform` library, which `libmujoco` would have to install
+    (or the studio output builds it itself);
+  * the upstream `mujoco-studio` distribution depends on `mujoco-studio-wasm`,
+    the browser client of the web viewer, built with Emscripten: either an
+    Emscripten-built noarch output or a decision to ship Studio without the web
+    viewer.
