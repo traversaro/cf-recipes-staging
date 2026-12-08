@@ -8,6 +8,10 @@ setlocal EnableDelayedExpansion
 :: - libspral is not available on win-64.
 :: - OpenMP is optional in Uno; with the Fortran language enabled, FindOpenMP
 ::   also requires OpenMP for flang, which is not detected.
+:: - Uno uses the alternative operator tokens (and/or/not), which MSVC only
+::   accepts in conformance mode.
+set "CXXFLAGS=%CXXFLAGS% /permissive-"
+
 cmake -S . -B build -G Ninja %CMAKE_ARGS% ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DBUILD_SHARED_LIBS=ON ^
