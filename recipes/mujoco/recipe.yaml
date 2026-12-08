@@ -18,6 +18,9 @@ source:
       - patches/0005-cmake-required-link-options.patch
       - patches/0006-python-use-system-libraries.patch
       - patches/0007-python-make-sdist-offline.patch
+      - patches/0008-usd-system-openusd.patch
+      - patches/0009-macos-optional-unexported-symbols-list.patch
+      - patches/0010-usd-python-no-bundled-libraries.patch
   # Single-header dependency not packaged on conda-forge, used through
   # FETCHCONTENT_SOURCE_DIR_MARCHINGCUBECPP so that the build needs no network access
   - git: https://github.com/aparis69/MarchingCubeCpp.git
@@ -245,15 +248,24 @@ outputs:
           - if: unix
             then: |
               export MUJOCO_GL=disable
-              pytest --pyargs mujoco -v -k "not (test_delete or test_load_xml)" -p no:cacheprovider --ignore-glob="*/sysid/*"
+              pytest --pyargs mujoco -v -k "not (test_delete or test_load_xml)" -p no:cacheprovider
           - if: win
             then: |
               set MUJOCO_GL=disable
-              pytest --pyargs mujoco -v -k "not (test_delete or test_load_xml)" -p no:cacheprovider --ignore-glob="*/sysid/*"
+              pytest --pyargs mujoco -v -k "not (test_delete or test_load_xml)" -p no:cacheprovider
         requirements:
           run:
             - pytest
             - absl-py
+            # mujoco.sysid tests
+            - colorama
+            - imageio-ffmpeg
+            - jinja2
+            - matplotlib-base
+            - plotly
+            - pyyaml
+            - scipy
+            - tabulate
             - etils
             - fsspec
             - importlib_resources
@@ -370,6 +382,151 @@ outputs:
             - pytest
 
   # -------------------------------------------------------------------------
+  # OpenUSD support. In MuJoCo >= 4 this does not change libmujoco: it is a set
+  # of separate native libraries (libmujoco_usd, usdMjcf, mjcPhysics and the
+  # usd_decoder plugin, auto-loaded from bin/mujoco_plugin) plus the upstream
+  # `mujoco-usd` Python distribution. Python specific because openusd is.
+  # -------------------------------------------------------------------------
+  - package:
+      name: libmujoco-usd
+    build:
+      script:
+        - if: unix
+          then: build_usd.sh
+        - if: win
+          then: bld_usd.bat
+    requirements:
+      build:
+        - cmake
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - ninja
+        - if: win
+          then:
+            - clang 19.*
+            - lld 19.*
+            - llvm-tools 19.*
+      host:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - python
+        - openusd
+        - newton-usd-schemas
+        - eigen
+        - qhull
+        - tinyxml2
+        - libccd-double
+        - lodepng
+        - miniz
+        - glfw
+        - libtinyobjloader >=2.0.0rc13
+        - if: linux
+          then:
+            - libgl-devel
+      run:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - python
+        - openusd
+      ignore_run_exports:
+        # only needed to compile the (unpackaged) copy of libmujoco in the build tree
+        from_package:
+          - qhull
+          - tinyxml2
+          - libccd-double
+          - lodepng
+          - miniz
+          - glfw
+          - libtinyobjloader
+    tests:
+      - package_contents:
+          lib:
+            - mujoco_usd
+            - usdMjcf
+            - mjcPhysics
+          include:
+            - mujoco/experimental/usd/writer.h
+      - script:
+          - if: unix
+            then:
+              - test -f $PREFIX/bin/mujoco_plugin/libusd_decoder_plugin${SHLIB_EXT}
+              - test -f $PREFIX/lib/mujoco-usd-resources/mjcPhysics/plugInfo.json
+            else:
+              - if not exist %LIBRARY_BIN%\mujoco_plugin\usd_decoder_plugin.dll exit 1
+              - if not exist %LIBRARY_LIB%\mujoco-usd-resources\mjcPhysics\plugInfo.json exit 1
+
+  - package:
+      name: mujoco-usd
+    build:
+      script:
+        - if: unix
+          then: build_py_usd.sh
+        - if: win
+          then: bld_py_usd.bat
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - cmake
+        - ninja
+        - if: unix
+          then:
+            - make
+            - bash
+        - if: win
+          then:
+            - clang 19.*
+            - lld 19.*
+            - llvm-tools 19.*
+            - m2-base
+      host:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - ${{ pin_subpackage("libmujoco-usd", exact=True) }}
+        - ${{ pin_subpackage("mujoco-core", exact=True) }}
+        - python
+        - pip
+        - setuptools
+        - python-build
+        - pybind11
+        - pybind11-abi
+        - numpy
+        - openusd
+        - libabseil
+        - eigen
+        - if: linux
+          then:
+            - libgl-devel
+      run:
+        - ${{ pin_subpackage("libmujoco-usd", exact=True) }}
+        - ${{ pin_subpackage("mujoco-core", exact=True) }}
+        - python
+        - numpy
+        - openusd
+        - newton-usd-schemas
+        # upstream `mujoco[usd]` extra
+        - pillow
+    tests:
+      - python:
+          imports:
+            - mujoco.usd
+            - mujoco._usd
+          pip_check: true
+      - script:
+          - python tests/usd_smoke.py python/mujoco/testdata/simple_usd_preview_surface.usda
+          # upstream USD binding tests (exporter_test needs the full Python USD exporter deps)
+          - pytest --pyargs mujoco.usd -v -p no:cacheprovider -k "not exporter"
+        files:
+          recipe:
+            - tests/usd_smoke.py
+          source:
+            - python/mujoco/testdata/simple_usd_preview_surface.usda
+        requirements:
+          run:
+            - python
+            - pytest
+            - absl-py
+
+  # -------------------------------------------------------------------------
   # Full installation
   # -------------------------------------------------------------------------
   - package:
@@ -382,6 +539,7 @@ outputs:
         - ${{ pin_subpackage("mujoco-core", exact=True) }}
         - ${{ pin_subpackage("mujoco-python", exact=True) }}
         # TODO: mujoco-studio (Studio + Filament), see README
+        # USD support is opt-in (`mujoco-usd`), see README
     tests:
       - python:
           imports:

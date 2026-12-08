@@ -8,8 +8,11 @@ cmake_minimum_required(VERSION 3.24)
 
 include(FetchContent)
 
-# MarchingCubeCpp: single header, not packaged on conda-forge
-set(MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH marchingcubecpp)
+# - marchingcubecpp: single header, not packaged on conda-forge
+# - newton-usd-schemas: schema files only, taken from the conda-forge
+#   newton-usd-schemas package through FETCHCONTENT_SOURCE_DIR_NEWTON-USD-SCHEMAS
+# (the recipe sets FETCHCONTENT_SOURCE_DIR_<NAME>, so nothing is downloaded)
+set(MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH marchingcubecpp newton-usd-schemas)
 
 macro(fetchcontent_to_find_package_provider method dep_name)
   if("${method}" STREQUAL "FETCHCONTENT_MAKEAVAILABLE_SERIAL")

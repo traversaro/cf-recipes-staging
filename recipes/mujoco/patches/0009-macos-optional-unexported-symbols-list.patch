@@ -1,0 +1,33 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Make the macOS unexported_symbols_list optional
+
+With the conda-forge ld64 the glob patterns hide the public mj* API
+(undefined _mj_getPluginConfig, _mju_clip, ... when linking plugins/simulate).
+
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 136b6ec..44034cc 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -222,7 +222,11 @@ target_link_libraries(
+ 
+ if(NOT EMSCRIPTEN)
+   target_link_libraries(mujoco PRIVATE Threads::Threads)
+-  if(APPLE)
++  # conda-forge: the ld64 shipped with the conda-forge toolchain does not handle the
++  # glob patterns of mujoco.unexported_symbols as Apple's ld does and ends up hiding
++  # the public mj* API. -fvisibility=hidden + MJAPI already control the exports.
++  option(MUJOCO_MACOS_UNEXPORTED_SYMBOLS_LIST "Use mujoco.unexported_symbols on macOS" ON)
++  if(APPLE AND MUJOCO_MACOS_UNEXPORTED_SYMBOLS_LIST)
+     target_link_options(
+       mujoco PRIVATE "-Wl,-unexported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/mujoco.unexported_symbols"
+     )
+@@ -231,7 +235,7 @@ if(NOT EMSCRIPTEN)
+       APPEND
+       PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mujoco.unexported_symbols"
+     )
+-  elseif(UNIX)
++  elseif(UNIX AND NOT APPLE)
+     target_link_options(
+       mujoco PRIVATE "-Wl,--version-script,${CMAKE_CURRENT_SOURCE_DIR}/mujoco.lds"
+     )
