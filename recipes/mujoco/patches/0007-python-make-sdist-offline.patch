@@ -1,0 +1,50 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] make_sdist.sh: no pip install of build requirements, no build isolation, MSYS support
+
+---
+diff --git a/python/make_sdist.sh b/python/make_sdist.sh
+index 3be5a3c..753d9a2 100755
+--- a/python/make_sdist.sh
++++ b/python/make_sdist.sh
+@@ -21,7 +21,7 @@ fi
+ # Figure out the path to this script (https://stackoverflow.com/a/246128).
+ package_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+ 
+-if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* ]]; then
++if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
+   package_dir="$(cygpath -m ${package_dir})"
+   readonly tmp_dir="$(TMPDIR="${LOCALAPPDATA//\\/$'/'}/Temp" mktemp -d)"
+ else
+@@ -29,10 +29,10 @@ else
+ fi
+ trap 'rm -rf "${tmp_dir}"' EXIT
+ 
+-python -m pip install --no-build-isolation \
+-    --index-url "${PYPI_INDEX_URL:-https://pypi.org/simple/}" \
+-    --upgrade --require-hashes \
+-    -r ${package_dir}/make_sdist_requirements.txt
++#python -m pip install --no-build-isolation \
++#    --index-url "${PYPI_INDEX_URL:-https://pypi.org/simple/}" \
++#    --upgrade --require-hashes \
++#    -r ${package_dir}/make_sdist_requirements.txt
+ pushd ${tmp_dir}
+ for item in "${package_dir}"/*; do
+   if [[ -d "${item}" ]]; then
+@@ -53,7 +53,7 @@ rm -f mujoco/usd/*.cc mujoco/usd/*.cpp mujoco/usd/*.h \
+ 
+ # Generate header files.
+ old_pythonpath="${PYTHONPATH}"
+-if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* ]]; then
++if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
+   export PYTHONPATH="${old_pythonpath};${package_dir}/mujoco/python/.."
+ else
+   export PYTHONPATH="${old_pythonpath}:${package_dir}/mujoco/python/.."
+@@ -95,7 +95,7 @@ mkdir -p mujoco/doc
+     done
+ )
+ 
+-python -m build --no-isolation . --sdist
++python -m build --no-isolation . --sdist --skip-dependency-check
+ tar -tf dist/mujoco_core-*.tar.gz
+ popd
+ 

@@ -1,0 +1,111 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Python bindings: use system abseil/Eigen, no AVX flags, do not bundle libmujoco/headers/plugins, find them in the conda prefix
+
+---
+diff --git a/python/mujoco/CMakeLists.txt b/python/mujoco/CMakeLists.txt
+index 7fbc1b1..5a47299 100644
+--- a/python/mujoco/CMakeLists.txt
++++ b/python/mujoco/CMakeLists.txt
+@@ -264,7 +264,7 @@ endif()
+ set(MUJOCO_PYTHON_ABSL_TARGETS absl::core_headers absl::flat_hash_map absl::span)
+ findorfetch(
+   USE_SYSTEM_PACKAGE
+-  OFF
++  ON
+   PACKAGE_NAME
+   absl
+   LIBRARY_NAME
+@@ -277,27 +277,12 @@ findorfetch(
+   ${MUJOCO_PYTHON_ABSL_TARGETS}
+   EXCLUDE_FROM_ALL
+ )
+-foreach(absl_target IN ITEMS ${MUJOCO_PYTHON_ABSL_TARGETS})
+-  get_target_property(absl_target_aliased ${absl_target} ALIASED_TARGET)
+-  if(absl_target_aliased)
+-    set(absl_target ${absl_target_aliased})
+-  endif()
+-  get_target_property(absl_target_type ${absl_target} TYPE)
+-  if(NOT
+-     ${absl_target_type}
+-     STREQUAL
+-     "INTERFACE_LIBRARY"
+-  )
+-    target_compile_options(${absl_target} PRIVATE ${MUJOCO_MACOS_COMPILE_OPTIONS})
+-    target_link_options(${absl_target} PRIVATE ${MUJOCO_MACOS_LINK_OPTIONS})
+-  endif()
+-endforeach()
+ 
+ # ==================== EIGEN ===================================================
+ add_compile_definitions(EIGEN_MPL2_ONLY)
+ findorfetch(
+   USE_SYSTEM_PACKAGE
+-  OFF
++  ON
+   PACKAGE_NAME
+   Eigen3
+   LIBRARY_NAME
+@@ -360,12 +345,9 @@ target_link_libraries(
+             raw
+ )
+ 
+-include(CheckAvxSupport)
+-get_avx_compile_options(AVX_COMPILE_OPTIONS)
+ 
+ macro(mujoco_pybind11_module name)
+   pybind11_add_module(${name} ${ARGN})
+-  target_compile_options(${name} PRIVATE ${AVX_COMPILE_OPTIONS})
+   if(NOT MSVC)
+     target_compile_options(
+       ${name}
+diff --git a/python/mujoco/__init__.py b/python/mujoco/__init__.py
+index b906fc3..0edefba 100644
+--- a/python/mujoco/__init__.py
++++ b/python/mujoco/__init__.py
+@@ -35,6 +35,14 @@ __path__ = __import__('pkgutil').extend_path(__path__, __name__)
+ _SYSTEM = platform.system()
+ if _SYSTEM == 'Windows':
+   _dll_path = os.path.join(os.path.dirname(__file__), 'mujoco.dll')
++  if not os.path.exists(_dll_path):
++    # conda: the shared libmujoco is installed in <prefix>/Library/bin, while
++    # this file is in <prefix>/Lib/site-packages/mujoco (do not rely on PATH
++    # or on CONDA_PREFIX being set).
++    _dll_path = os.path.join(
++        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
++            os.path.abspath(__file__))))),
++        'Library', 'bin', 'mujoco.dll')
+   if os.path.exists(_dll_path):
+     ctypes.WinDLL(_dll_path)
+ elif _SYSTEM == 'Darwin':
+@@ -297,8 +305,13 @@ _structs.MjModel.bind = _bind_model  # pyrefly: ignore[bad-assignment]
+ 
+ __version__ = mj_versionString()  # pylint: disable=undefined-variable
+ 
+-HEADERS_DIR = os.path.join(os.path.dirname(__file__), 'include/mujoco')
+-PLUGINS_DIR = os.path.join(os.path.dirname(__file__), 'plugin')
++if _SYSTEM == 'Windows':
++  _MJ_INSTALL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), 'Library')
++else:
++  _MJ_INSTALL_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
++
++HEADERS_DIR = os.path.join(_MJ_INSTALL_DIR, 'include', 'mujoco')
++PLUGINS_DIR = os.path.join(_MJ_INSTALL_DIR, 'bin', 'mujoco_plugin')
+ 
+ PLUGIN_HANDLES = []
+ 
+diff --git a/python/setup.py b/python/setup.py
+index 920bed4..4ce8d1e 100644
+--- a/python/setup.py
++++ b/python/setup.py
+@@ -156,9 +156,9 @@ class BuildCMakeExtension(build_ext.build_ext):
+     for ext in self.extensions:
+       assert ext.name.startswith(EXT_PREFIX)
+       self.build_extension(ext)
+-    self._copy_external_libraries()
+-    self._copy_mujoco_headers()
+-    self._copy_plugin_libraries()
++    # self._copy_external_libraries()
++    # self._copy_mujoco_headers()
++    # self._copy_plugin_libraries()
+     if self._is_apple:
+       self._copy_mjpython()
+ 

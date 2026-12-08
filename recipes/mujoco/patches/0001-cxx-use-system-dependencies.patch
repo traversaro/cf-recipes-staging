@@ -1,0 +1,219 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Use conda-forge provided C/C++ dependencies instead of fetching them (qhull, tinyxml2, tinyobjloader, ccd, lodepng, miniz, abseil, Eigen)
+
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1680cd5..f5e81c3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -189,7 +189,7 @@ if(EMSCRIPTEN)
+ endif()
+ 
+ 
+-target_compile_definitions(mujoco PRIVATE _GNU_SOURCE CCD_STATIC_DEFINE MUJOCO_DLL_EXPORTS -DMC_IMPLEM_ENABLE)
++target_compile_definitions(mujoco PRIVATE _GNU_SOURCE MUJOCO_DLL_EXPORTS -DMC_IMPLEM_ENABLE)
+ if(MUJOCO_ENABLE_AVX_INTRINSICS)
+   target_compile_definitions(mujoco PUBLIC mjUSEPLATFORMSIMD)
+ endif()
+diff --git a/cmake/MujocoDependencies.cmake b/cmake/MujocoDependencies.cmake
+index 68accb2..a5d563b 100644
+--- a/cmake/MujocoDependencies.cmake
++++ b/cmake/MujocoDependencies.cmake
+@@ -83,7 +83,7 @@ set(BUILD_SHARED_LIBS
+     CACHE INTERNAL "Build SHARED libraries"
+ )
+ 
+-include(third_party_deps/lodepng)
++find_package(lodepng REQUIRED)
+ 
+ if(NOT TARGET marchingcubecpp)
+   find_package(Git REQUIRED)
+@@ -126,9 +126,9 @@ set(QHULL_PATCH_COMMAND
+ 
+ findorfetch(
+   USE_SYSTEM_PACKAGE
+-  OFF
++  ON
+   PACKAGE_NAME
+-  qhull
++  Qhull
+   LIBRARY_NAME
+   qhull
+   GIT_REPO
+@@ -142,16 +142,21 @@ findorfetch(
+ )
+ # MuJoCo includes a file from libqhull_r which is not exported by the qhull include directories.
+ # Add it to the target.
+-target_include_directories(
+-  qhullstatic_r INTERFACE $<BUILD_INTERFACE:${qhull_SOURCE_DIR}/src/libqhull_r>
+-)
+-target_compile_options(qhullstatic_r PRIVATE ${MUJOCO_MACOS_COMPILE_OPTIONS})
+-target_link_options(qhullstatic_r PRIVATE ${MUJOCO_MACOS_LINK_OPTIONS})
++if(NOT TARGET qhullstatic_r)
++  add_library(qhullstatic_r INTERFACE)
++  target_link_libraries(qhullstatic_r INTERFACE Qhull::qhull_r)
++  # Workaround as headers are installed in <prefix>/include/libqhull_r/something.h
++  # but mujoco include them as #include <something.h>
++  get_property(qhull_include_dirs TARGET Qhull::qhull_r PROPERTY INTERFACE_INCLUDE_DIRECTORIES)
++  foreach(qhull_include_dir IN LISTS qhull_include_dirs)
++    target_include_directories(qhullstatic_r INTERFACE ${qhull_include_dirs}/libqhull_r)
++  endforeach()
++endif()
+ 
+ set(tinyxml2_BUILD_TESTING OFF)
+ findorfetch(
+   USE_SYSTEM_PACKAGE
+-  OFF
++  ON
+   PACKAGE_NAME
+   tinyxml2
+   LIBRARY_NAME
+@@ -164,8 +169,6 @@ findorfetch(
+   tinyxml2
+   EXCLUDE_FROM_ALL
+ )
+-target_compile_options(tinyxml2 PRIVATE ${MUJOCO_MACOS_COMPILE_OPTIONS})
+-target_link_options(tinyxml2 PRIVATE ${MUJOCO_MACOS_LINK_OPTIONS})
+ 
+ # update cmake_minimum_required version for compatibility with newer version of cmake
+ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+@@ -174,7 +177,7 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+ endif()
+ findorfetch(
+   USE_SYSTEM_PACKAGE
+-  OFF
++  ON
+   PACKAGE_NAME
+   tinyobjloader
+   LIBRARY_NAME
+@@ -212,7 +215,7 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+ endif()
+ findorfetch(
+   USE_SYSTEM_PACKAGE
+-  OFF
++  ON
+   PACKAGE_NAME
+   ccd
+   LIBRARY_NAME
+@@ -230,50 +233,14 @@ if(CMAKE_POLICY_VERSION_MINIMUM_LOCALLY_DEFINED)
+   unset(CMAKE_POLICY_VERSION_MINIMUM)
+   unset(CMAKE_POLICY_VERSION_MINIMUM_LOCALLY_DEFINED)
+ endif()
+-target_compile_options(ccd PRIVATE ${MUJOCO_MACOS_COMPILE_OPTIONS})
+-target_link_options(ccd PRIVATE ${MUJOCO_MACOS_LINK_OPTIONS})
+-
+-# libCCD has an unconditional `#define _CRT_SECURE_NO_WARNINGS` on Windows.
+-# TODO(stunya): Remove this after https://github.com/danfis/libccd/pull/77 is merged.
+-if(WIN32)
+-  if(MSVC)
+-    # C4005 is the MSVC equivalent of -Wmacro-redefined.
+-    target_compile_options(ccd PRIVATE /wd4005)
+-  else()
+-    target_compile_options(ccd PRIVATE -Wno-macro-redefined)
+-  endif()
+-endif()
+ 
+-if(DEFINED BUILD_TESTS)
+-  set(_OLD_BUILD_TESTS "${BUILD_TESTS}")
+-  set(_BUILD_TESTS_WAS_DEFINED TRUE)
+-else()
+-  set(_BUILD_TESTS_WAS_DEFINED FALSE)
+-endif()
+-set(BUILD_TESTS OFF)
+-# update cmake_minimum_required version for compatibility with newer version of cmake
+-if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+-  set(CMAKE_POLICY_VERSION_MINIMUM ${MUJOCO_CMAKE_MIN_REQ})
+-  set(CMAKE_POLICY_VERSION_MINIMUM_LOCALLY_DEFINED ON)
+-endif()
+-fetchpackage(
+-  PACKAGE_NAME  miniz
+-  GIT_REPO      https://github.com/richgel999/miniz.git
+-  GIT_TAG       ${MUJOCO_DEP_VERSION_miniz}
+-  TARGETS       miniz
+-)
+-if(CMAKE_POLICY_VERSION_MINIMUM_LOCALLY_DEFINED)
+-  unset(CMAKE_POLICY_VERSION_MINIMUM)
+-  unset(CMAKE_POLICY_VERSION_MINIMUM_LOCALLY_DEFINED)
++# conda-forge: use the system miniz
++find_package(miniz REQUIRED)
++if(NOT TARGET miniz)
++  add_library(miniz ALIAS miniz::miniz)
+ endif()
+-if(_BUILD_TESTS_WAS_DEFINED)
+-  set(BUILD_TESTS "${_OLD_BUILD_TESTS}")
+-else()
+-  unset(BUILD_TESTS)
+-endif()
+-unset(_BUILD_TESTS_WAS_DEFINED)
+ 
+-if(TARGET miniz)
++if(TARGET miniz AND NOT TARGET miniz::miniz)
+   target_compile_options(miniz PRIVATE ${MUJOCO_MACOS_COMPILE_OPTIONS})
+   target_link_options(miniz PRIVATE ${MUJOCO_MACOS_LINK_OPTIONS})
+   if(UNIX)
+@@ -309,7 +276,7 @@ if(MUJOCO_BUILD_TESTS OR MUJOCO_BUILD_STUDIO OR MUJOCO_USE_FILAMENT)
+   endif()
+   findorfetch(
+     USE_SYSTEM_PACKAGE
+-    OFF
++    ON
+     PACKAGE_NAME
+     absl
+     LIBRARY_NAME
+@@ -398,6 +365,8 @@ endif()
+ 
+ if(MUJOCO_TEST_PYTHON_UTIL)
+   add_compile_definitions(EIGEN_MPL2_ONLY)
++  # conda-forge: use the system Eigen
++  find_package(Eigen3 REQUIRED)
+   if(NOT TARGET eigen AND NOT TARGET Eigen3::Eigen)
+     # Support new IN_LIST if() operator.
+     set(CMAKE_POLICY_DEFAULT_CMP0057 NEW)
+diff --git a/plugin/obj_decoder/CMakeLists.txt b/plugin/obj_decoder/CMakeLists.txt
+index 689dfc5..5a909a3 100644
+--- a/plugin/obj_decoder/CMakeLists.txt
++++ b/plugin/obj_decoder/CMakeLists.txt
+@@ -12,7 +12,6 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
+-target_compile_definitions(mujoco PRIVATE TINYOBJLOADER_IMPLEMENTATION)
+ target_sources(mujoco PRIVATE
+   obj_decoder.cc
+ )
+diff --git a/sample/cmake/SampleDependencies.cmake b/sample/cmake/SampleDependencies.cmake
+index c1f6145..f2db79a 100644
+--- a/sample/cmake/SampleDependencies.cmake
++++ b/sample/cmake/SampleDependencies.cmake
+@@ -105,5 +105,5 @@ if(NOT SAMPLE_STANDALONE AND NOT MUJOCO_SAMPLES_USE_SYSTEM_GLFW)
+ endif()
+ 
+ # Fetch lodepng dependency.
+-include(third_party_deps/lodepng)
++find_package(lodepng REQUIRED)
+ 
+diff --git a/simulate/cmake/SimulateDependencies.cmake b/simulate/cmake/SimulateDependencies.cmake
+index 39800ad..6a46d4b 100644
+--- a/simulate/cmake/SimulateDependencies.cmake
++++ b/simulate/cmake/SimulateDependencies.cmake
+@@ -105,5 +105,5 @@ if(NOT SIMULATE_STANDALONE AND NOT MUJOCO_SIMULATE_USE_SYSTEM_GLFW)
+ endif()
+ 
+ # Fetch lodepng dependency.
+-include(third_party_deps/lodepng)
++find_package(lodepng REQUIRED)
+ 
+diff --git a/src/user/user_mesh.cc b/src/user/user_mesh.cc
+index 1affd96..f1b8c9a 100644
+--- a/src/user/user_mesh.cc
++++ b/src/user/user_mesh.cc
+@@ -35,9 +35,6 @@
+ #include <mujoco/mjspecmacro.h>
+ #include "user/user_api.h"
+ 
+-#ifdef MUJOCO_TINYOBJLOADER_IMPL
+-  #define TINYOBJLOADER_IMPLEMENTATION
+-#endif
+ 
+ #if defined(__clang__)
+   #pragma clang diagnostic push

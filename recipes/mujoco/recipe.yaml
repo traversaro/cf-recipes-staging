@@ -1,0 +1,401 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/prefix-dev/recipe-format/main/schema.json
+context:
+  version: "4.1.0"
+
+recipe:
+  name: mujoco-split
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/google-deepmind/mujoco/archive/refs/tags/${{ version }}.tar.gz
+    sha256: 9d99e3066fa5901b6cdaf98efd768779b1f6fff18d2f4765ee30f8e2f374b59e
+    patches:
+      # Rebased on 4.1.0 from the 3.x feedstock patch series (0001-0019), regrouped by topic
+      - patches/0001-cxx-use-system-dependencies.patch
+      - patches/0002-install-plugins.patch
+      - patches/0003-simulate-shared-library-and-command-prefix.patch
+      - patches/0004-samples-install-and-command-prefix.patch
+      - patches/0005-cmake-required-link-options.patch
+      - patches/0006-python-use-system-libraries.patch
+      - patches/0007-python-make-sdist-offline.patch
+  # Single-header dependency not packaged on conda-forge, used through
+  # FETCHCONTENT_SOURCE_DIR_MARCHINGCUBECPP so that the build needs no network access
+  - git: https://github.com/aparis69/MarchingCubeCpp.git
+    rev: f03a1b3ec29b1d7d865691ca8aea4f1eb2c2873d
+    target_directory: third_party/marchingcubecpp
+
+build:
+  number: 0
+
+outputs:
+  # -------------------------------------------------------------------------
+  # Native library (+ simulate library and executable, plugins)
+  # -------------------------------------------------------------------------
+  - package:
+      name: libmujoco
+    build:
+      script:
+        - if: unix
+          then: build_cxx.sh
+        - if: win
+          then: bld_cxx.bat
+    requirements:
+      build:
+        - cmake
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - ninja
+        - git
+        - if: win
+          then:
+            - clang 19.*
+            - lld 19.*
+            - llvm-tools 19.*          # provides llvm-lib
+      host:
+        - eigen
+        - qhull
+        - tinyxml2
+        - libccd-double
+        - lodepng
+        - miniz
+        - glfw
+        - libtinyobjloader >=2.0.0rc13
+        - if: linux
+          then:
+            - libgl-devel
+      run:
+        - if: linux
+          then:
+            - libgl-devel
+      run_exports:
+        # MuJoCo does not guarantee ABI compatibility across minor/patch releases
+        - ${{ pin_subpackage("libmujoco", upper_bound="x.x.x") }}
+      run_constraints:
+        # Older version of this package were named mujoco-cxx, we want to avoid that they are installed
+        - mujoco-cxx <0
+    tests:
+      - package_contents:
+          include:
+            - mujoco/mujoco.h
+            - simulate/simulate.h
+          lib:
+            - mujoco
+            - simulate
+          bin:
+            - mujoco-simulate
+      - script:
+          - cmake-package-check mujoco --targets mujoco::mujoco mujoco::libmujoco_simulate
+          - if: unix
+            then:
+              - test -f ${PREFIX}/bin/mujoco_plugin/libactuator${SHLIB_EXT}
+              - test -f ${PREFIX}/bin/mujoco_plugin/libsensor${SHLIB_EXT}
+              - test -f ${PREFIX}/bin/mujoco_plugin/libsdf_plugin${SHLIB_EXT}
+              - test -f ${PREFIX}/bin/mujoco_plugin/libpackage_uri${SHLIB_EXT}
+              - test ! -f "$PREFIX/bin/simulate"
+          - if: win
+            then:
+              - if not exist %LIBRARY_BIN%\mujoco_plugin\actuator.dll exit 1
+              - if exist     %LIBRARY_BIN%\mujoco_plugin\actuator.lib exit 1
+              - if not exist %LIBRARY_BIN%\mujoco_plugin\sensor.dll exit 1
+              - if not exist %LIBRARY_BIN%\mujoco_plugin\sdf_plugin.dll exit 1
+              - if not exist %LIBRARY_BIN%\mujoco_plugin\package_uri.dll exit 1
+              - if exist %LIBRARY_BIN%\simulate.exe exit 1
+        requirements:
+          run:
+            - cmake-package-check
+            - ${{ compiler('c') }}
+            - ${{ compiler('cxx') }}
+    about:
+      license: Apache-2.0
+      license_file:
+        - LICENSE
+
+  # -------------------------------------------------------------------------
+  # Command-line samples
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco-samples
+    build:
+      script:
+        - if: unix
+          then: build_samples.sh
+        - if: win
+          then: bld_samples.bat
+    requirements:
+      build:
+        - cmake
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - ninja
+      host:
+        - if: linux
+          then:
+            - libgl-devel
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - glfw
+      run:
+        - ${{ pin_subpackage("libmujoco", upper_bound="x.x.x") }}
+    tests:
+      - package_contents:
+          bin:
+            - mujoco-testspeed
+            - mujoco-compile
+      - script:
+          - if: unix
+            then:
+              - test ! -f "$PREFIX/bin/testspeed"
+              # actual simulation of a bundled model
+              - mujoco-testspeed --nstep=200 $PREFIX/share/mujoco/model/humanoid/humanoid.xml | tee testspeed.log && grep -q "Simulation time" testspeed.log
+          - if: win
+            then:
+              - if exist %LIBRARY_BIN%\testspeed.exe exit 1
+              - mujoco-testspeed --nstep=200 %LIBRARY_PREFIX%\share\mujoco\model\humanoid\humanoid.xml
+
+  # Dummy output, kept for backward compatibility
+  - package:
+      name: mujoco-simulate
+    requirements:
+      run:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+    tests:
+      - script:
+          - if: unix
+            then: test -f "$PREFIX/bin/mujoco-simulate"
+          - if: win
+            then: if not exist %LIBRARY_BIN%\mujoco-simulate.exe exit 1
+
+  # -------------------------------------------------------------------------
+  # Python core bindings (upstream `mujoco-core` distribution, MuJoCo >= 4)
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco-core
+    build:
+      script:
+        - if: unix
+          then: build_py.sh
+        - if: win
+          then: bld_py.bat
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - if: linux or osx
+          then:
+            - make
+            - bash
+        - if: win
+          then:
+            - ninja
+            - clang 19.*
+            - lld 19.*
+            - llvm-tools 19.*
+            - m2-base
+        - cmake
+        - if: build_platform != target_platform
+          then:
+            - python
+            - cross-python_${{ target_platform }}
+            - numpy
+            - pip
+            - setuptools
+            - python-build
+      host:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - eigen
+        - libabseil
+        - lodepng
+        - python
+        - pip
+        - setuptools
+        - python-build
+        - pybind11
+        - pybind11-abi
+        - numpy
+        - absl-py
+        - glfw
+        - if: linux
+          then:
+            - libgl-devel
+      run:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - python
+        - numpy
+      run_constraints:
+        # keep the native engine and all the Python distributions in lock-step
+        - mujoco-python ==${{ version }}
+        - mujoco-mjx ==${{ version }}
+    tests:
+      - python:
+          imports:
+            - mujoco
+          pip_check: true
+      - script:
+          - python -c "import mujoco; m = mujoco.MjModel.from_xml_string('<mujoco><worldbody><body><freejoint/><geom size=\".1\"/></body></worldbody></mujoco>'); d = mujoco.MjData(m); [mujoco.mj_step(m, d) for _ in range(100)]; assert d.qpos[2] < 0; print(mujoco.__version__, d.qpos)"
+          # plugins and headers are found in the conda prefix, not in site-packages
+          - python -c "import mujoco, os; assert os.path.isdir(mujoco.PLUGINS_DIR), mujoco.PLUGINS_DIR; assert os.path.isfile(os.path.join(mujoco.HEADERS_DIR, 'mujoco.h')), mujoco.HEADERS_DIR"
+          # no bundled copy of the engine (or of the plugins) in site-packages
+          - python -c "import mujoco, pathlib; p = pathlib.Path(mujoco.__file__).parent; bad = [f for f in p.rglob('*') if f.name.startswith(('libmujoco', 'mujoco.dll', 'libsimulate')) or f.parent.name == 'plugin']; assert not bad, bad"
+        requirements:
+          run:
+            - python
+      - script:
+          - if: unix
+            then: |
+              export MUJOCO_GL=disable
+              pytest --pyargs mujoco -v -k "not (test_delete or test_load_xml)" -p no:cacheprovider --ignore-glob="*/sysid/*"
+          - if: win
+            then: |
+              set MUJOCO_GL=disable
+              pytest --pyargs mujoco -v -k "not (test_delete or test_load_xml)" -p no:cacheprovider --ignore-glob="*/sysid/*"
+        requirements:
+          run:
+            - pytest
+            - absl-py
+            - etils
+            - fsspec
+            - importlib_resources
+            - typing_extensions
+            - zipp
+            - pyglfw
+            - pyopengl
+
+  # -------------------------------------------------------------------------
+  # Compatibility metapackage: name used by conda-forge before MuJoCo 4
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco-python
+    requirements:
+      run:
+        - ${{ pin_subpackage("mujoco-core", exact=True) }}
+        # dependencies of the passive viewer / legacy rendering helpers
+        # (upstream `mujoco-core[rendering]` extra)
+        - pyglfw
+        - pyopengl
+    tests:
+      - python:
+          imports:
+            - mujoco
+            - mujoco.viewer
+          pip_check: false
+
+  # -------------------------------------------------------------------------
+  # MJX (JAX)
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco-mjx
+    build:
+      noarch: python
+      skip:
+        # Only build on linux64, as noarch it will be then available everywhere
+        - not (linux and x86_64)
+      script: python -m pip install ./mjx/ --no-deps --no-build-isolation -vv
+      python:
+        entry_points:
+          - mjx-testspeed = mujoco.mjx.testspeed:main
+          - mjx-viewer = mujoco.mjx.viewer:main
+    requirements:
+      host:
+        - pip
+        - setuptools
+        - python ${{ python_min }}.*
+      run:
+        - python >=${{ python_min }}
+        - jaxlib
+        - jax
+        - absl-py
+        - etils
+        - scipy
+        - trimesh
+        # MJX uses the core bindings directly (upstream: mujoco-core[rendering])
+        - ${{ pin_subpackage("mujoco-core", upper_bound="x.x.x") }}
+        - pyglfw
+        - pyopengl
+        - fsspec
+        - importlib_resources
+        - typing_extensions
+        - zipp
+    tests:
+      - python:
+          imports:
+            - mujoco.mjx
+          python_version: 3.13.*
+      - script: |
+          pip check
+          pytest -v --pyargs mujoco.mjx._src \
+            -k "test_pytree_structure or test_get_data_runs or test_make_matches_put or ForwardTest and test_step" -p no:cacheprovider
+        requirements:
+          run:
+            - pip
+            - pytest
+            - python 3.13.*
+
+  # -------------------------------------------------------------------------
+  # SysID (upstream `mujoco[sysid]` extra)
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco-sysid
+    build:
+      noarch: python
+    requirements:
+      host:
+        - python ${{ python_min }}.*
+      run:
+        - python >=${{ python_min }}
+        - ${{ pin_subpackage("mujoco-core", upper_bound="x.x.x") }}
+        - absl-py
+        - colorama
+        - imageio
+        - imageio-ffmpeg
+        - jinja2
+        - matplotlib-base
+        - plotly
+        - pyyaml
+        - scipy
+        - tabulate
+        - typing_extensions
+    tests:
+      - python:
+          imports:
+            - mujoco.sysid
+          pip_check: false
+          python_version: 3.13.*
+      - script:
+          - pytest --pyargs mujoco.sysid -q -p no:cacheprovider
+        requirements:
+          run:
+            - python 3.13.*
+            - pytest
+
+  # -------------------------------------------------------------------------
+  # Full installation
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco
+    requirements:
+      run:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - ${{ pin_subpackage("mujoco-samples", exact=True) }}
+        - ${{ pin_subpackage("mujoco-simulate", exact=True) }}
+        - ${{ pin_subpackage("mujoco-core", exact=True) }}
+        - ${{ pin_subpackage("mujoco-python", exact=True) }}
+        # TODO: mujoco-studio (Studio + Filament), see README
+    tests:
+      - python:
+          imports:
+            - mujoco
+          pip_check: false
+
+about:
+  homepage: https://github.com/google-deepmind/mujoco
+  license: Apache-2.0
+  license_file:
+    - LICENSE
+  summary: "Multi-Joint dynamics with Contact (MuJoCo): physics engine, CLI tools, GUI, Python bindings, and MJX."
+extra:
+  feedstock-name: mujoco
+  recipe-maintainers:
+    - oursland
+    - traversaro

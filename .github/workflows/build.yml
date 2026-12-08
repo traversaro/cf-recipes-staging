@@ -131,3 +131,39 @@ jobs:
           path: |
             ${{ env.OUT }}/*/*.conda
             ${{ env.OUT }}/manifest.txt
+
+  # ---------------------------------------------------------------------------
+  # MuJoCo 4.x
+  # ---------------------------------------------------------------------------
+  mujoco:
+    if: github.event_name != 'workflow_dispatch' || inputs.recipes != 'ggml-llama-whisper'
+    name: mujoco (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2025 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build mujoco
+        shell: bash
+        run: |
+          rattler-build build -r recipes/mujoco \
+            -m ci/pinning/conda_build_config.yaml -m ci/variants/staging.yaml -m recipes/mujoco/variants.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Check package contents
+        shell: bash
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mujoco-${{ matrix.platform }}
+          path: |
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt

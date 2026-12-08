@@ -1,0 +1,30 @@
+# fetchcontent_to_find_package_provider.cmake
+#
+# Redirect FetchContent_MakeAvailable(<dep>) to find_package(<dep> REQUIRED), so that
+# conda-forge packages are used instead of downloading and building vendored copies.
+# Dependencies that are not packaged on conda-forge are listed in
+# MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH and still fetched as usual.
+cmake_minimum_required(VERSION 3.24)
+
+include(FetchContent)
+
+# MarchingCubeCpp: single header, not packaged on conda-forge
+set(MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH marchingcubecpp)
+
+macro(fetchcontent_to_find_package_provider method dep_name)
+  if("${method}" STREQUAL "FETCHCONTENT_MAKEAVAILABLE_SERIAL")
+    if("${dep_name}" IN_LIST MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH)
+      message(STATUS "fetchcontent_to_find_package_provider: fetching ${dep_name} (not packaged on conda-forge)")
+    else()
+      message(STATUS "fetchcontent_to_find_package_provider: redirecting FetchContent_MakeAvailable(${dep_name}) to find_package(${dep_name} REQUIRED)")
+      find_package(${dep_name} REQUIRED)
+      FetchContent_SetPopulated(${dep_name})
+    endif()
+  endif()
+endmacro()
+
+cmake_language(
+  SET_DEPENDENCY_PROVIDER fetchcontent_to_find_package_provider
+  SUPPORTED_METHODS
+    FETCHCONTENT_MAKEAVAILABLE_SERIAL
+)

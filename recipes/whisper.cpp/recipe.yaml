@@ -23,6 +23,7 @@ build:
         cmake -S . -B build -G Ninja ${CMAKE_ARGS} \
           -DBUILD_SHARED_LIBS=ON \
           -DWHISPER_USE_SYSTEM_GGML=ON \
+          -DWHISPER_USE_SYSTEM_LLAMA=ON \
           -DWHISPER_BUILD_IS_DEV=OFF \
           -DWHISPER_BUILD_EXAMPLES=ON \
           -DWHISPER_BUILD_SERVER=ON \
@@ -34,6 +35,7 @@ build:
         cmake -S . -B build -G Ninja %CMAKE_ARGS% ^
           -DBUILD_SHARED_LIBS=ON ^
           -DWHISPER_USE_SYSTEM_GGML=ON ^
+          -DWHISPER_USE_SYSTEM_LLAMA=ON ^
           -DWHISPER_BUILD_IS_DEV=OFF ^
           -DWHISPER_BUILD_EXAMPLES=ON ^
           -DWHISPER_BUILD_SERVER=ON ^
@@ -58,6 +60,9 @@ requirements:
     # No GPU/BLAS variants needed anymore: the backends are dynamically loaded
     # modules provided by the ggml packages.
     - libggml-devel >=${{ ggml_min }},<2 cpu_*
+    # whisper-talk-llama: link the conda-forge libllama instead of fetching and
+    # installing a second copy of llama.cpp (that would clobber libllama)
+    - libllama-devel >=1.0.0,<2
     - sdl2
   run:
     # all backends built for the ggml variant picked by the solver
@@ -75,14 +80,17 @@ tests:
         - whisper
       include:
         - whisper.h
+        - parakeet.h
 
   - script:
       - if: unix
         then:
-          # ggml is not vendored anymore
+          # ggml and llama.cpp are not vendored anymore
           - test ! -e "$PREFIX/include/ggml.h"
+          - test ! -e "$PREFIX/include/llama.h"
         else:
           - if exist %LIBRARY_INC%\ggml.h exit 1
+          - if exist %LIBRARY_INC%\llama.h exit 1
 
   - if: build_platform == target_platform
     then:
