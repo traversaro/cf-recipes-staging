@@ -92,7 +92,11 @@ outputs:
   # ---------------------------------------------------------------------------
   - package:
       name: libggml
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       files:
         include:
@@ -132,6 +136,14 @@ outputs:
         - ${{ compiler('c') }}
         - ${{ stdlib('c') }}
         - ${{ compiler('cxx') }}
+      host:
+        # OpenMP is used by ggml-base and by the CPU backends
+        - if: linux
+          then:
+            - libgomp
+        - if: osx
+          then:
+            - llvm-openmp
       run_exports:
         # upstream signals public API/ABI breaks with a major version bump
         - ${{ pin_subpackage('libggml', upper_bound='x') }}
@@ -170,7 +182,11 @@ outputs:
   # ---------------------------------------------------------------------------
   - package:
       name: libggml-devel
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       files:
         - if: unix
@@ -237,7 +253,11 @@ outputs:
   # ---------------------------------------------------------------------------
   - package:
       name: libggml-cpu
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       files:
         - if: unix
@@ -252,6 +272,9 @@ outputs:
         - ${{ compiler('cxx') }}
       host:
         - ${{ pin_subpackage('libggml', exact=True) }}
+        - if: linux
+          then:
+            - libgomp
         - if: osx
           then:
             - llvm-openmp
@@ -267,7 +290,11 @@ outputs:
 
   - package:
       name: libggml-blas
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       skip: ${{ not with_blas }}
       files:
@@ -300,7 +327,11 @@ outputs:
 
   - package:
       name: libggml-vulkan
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       skip: ${{ not with_vulkan }}
       files:
@@ -330,7 +361,11 @@ outputs:
 
   - package:
       name: libggml-cuda
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       skip: ${{ not with_cuda }}
       files:
@@ -373,7 +408,11 @@ outputs:
 
   - package:
       name: libggml-metal
-    inherit: ggml-build
+    inherit:
+      from: ggml-build
+      # host deps of the staging build (vulkan, mkl, cuda, ...) must only be
+      # run-exported to the outputs that actually link them (declared per output)
+      run_exports: false
     build:
       skip: ${{ not with_metal }}
       files:
