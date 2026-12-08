@@ -19,7 +19,7 @@ recipe:
 
 source:
   url: https://github.com/ggml-org/ggml/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  sha256: ed0e3f032e719572b14b420f4c01b16ac3cc38e8164c2ed4e0f7ea126102db42
   patches:
     - if: linux or win
       then:
