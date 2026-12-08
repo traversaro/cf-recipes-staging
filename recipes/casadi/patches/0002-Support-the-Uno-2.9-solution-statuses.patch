@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: conda-forge recipe prototype <noreply@conda-forge.org>
+Date: Tue, 8 Dec 2026 12:56:26 +0100
+Subject: [PATCH] Support the Uno 2.9 solution statuses
+
+Uno 2.8/2.9 replaced UNO_UNBOUNDED (6) with UNO_DIVERGING_ITERATE (6)
+and UNO_UNBOUNDED_OBJECTIVE (7). The status mapping in uno_runtime.hpp
+uses only names that are unchanged; only the human-readable status
+string needs updating.
+---
+ casadi/interfaces/uno/uno_interface.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/casadi/interfaces/uno/uno_interface.cpp b/casadi/interfaces/uno/uno_interface.cpp
+index 04f10e3..37356b8 100644
+--- a/casadi/interfaces/uno/uno_interface.cpp
++++ b/casadi/interfaces/uno/uno_interface.cpp
+@@ -266,7 +266,8 @@ namespace casadi {
+     case UNO_INFEASIBLE_STATIONARY_POINT: return "Converged with infeasible stationary point";
+     case UNO_FEASIBLE_SMALL_STEP:         return "Terminated with feasible small step";
+     case UNO_INFEASIBLE_SMALL_STEP:       return "Terminated with infeasible small step";
+-    case UNO_UNBOUNDED:                   return "Terminated with unbounded problem";
++    case UNO_DIVERGING_ITERATE:           return "Terminated with diverging iterate";
++    case UNO_UNBOUNDED_OBJECTIVE:         return "Terminated with unbounded objective";
+     case UNO_NOT_OPTIMAL:                 return "Terminated with not optimal point";
+     default:                              return "Terminated with an unknown status";
+     }
+-- 
+2.43.0
+
