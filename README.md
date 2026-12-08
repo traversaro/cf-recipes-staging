@@ -137,7 +137,6 @@ are written but **untested**.
   single recipe needs an upstream CMake change (or a patch). Versions also
   differ (Uno 2.9.3 vs unopy 0.4.17).
 
-
 ### `casadi` 3.8.2 outputs
 
 | Output | Content | Depends on |
@@ -167,7 +166,9 @@ Feedstock-level changes versus 3.7.2:
 * **Patches**: all five 3.7.2 patches are upstream or obsolete (see the
   comment in `recipe.yaml`). Two new patches, both to upstream:
   * `FindUNO`: CasADi calls `find_package(UNO)` but ships `Finduno.cmake`,
-    so an external Uno is never found on case-sensitive file systems.
+    so an external Uno is never found on case-sensitive file systems (Linux).
+    The patch falls back to the lower-case module instead of renaming the
+    file (a rename applied as a patch breaks on case-insensitive macOS/Windows).
   * Uno 2.9 statuses: CasADi 3.8.2 targets a fork of Uno 2.7.2; with
     upstream Uno 2.9 only `UNO_UNBOUNDED` (now `UNO_DIVERGING_ITERATE`/
     `UNO_UNBOUNDED_OBJECTIVE`) breaks. All 34 C API functions CasADi

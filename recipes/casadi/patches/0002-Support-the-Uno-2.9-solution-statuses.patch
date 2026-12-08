@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: conda-forge recipe prototype <noreply@conda-forge.org>
 Date: Tue, 8 Dec 2026 12:56:26 +0100
-Subject: [PATCH] Support the Uno 2.9 solution statuses
+Subject: [PATCH 2/2] Support the Uno 2.9 solution statuses
 
 Uno 2.8/2.9 replaced UNO_UNBOUNDED (6) with UNO_DIVERGING_ITERATE (6)
 and UNO_UNBOUNDED_OBJECTIVE (7). The status mapping in uno_runtime.hpp

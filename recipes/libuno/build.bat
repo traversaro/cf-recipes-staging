@@ -1,19 +1,20 @@
 @echo on
 setlocal EnableDelayedExpansion
 
-:: UNTESTED prototype: not built in the prototyping workspace (linux-64 only).
 :: - Uno's C API has no dllexport annotations, so export all symbols.
 :: - conda-forge's Windows mumps-seq has no separate mpiseq library (the MPI
 ::   stubs live in mumps_common); without MUMPS_MPISEQ_LIBRARY Uno assumes
 ::   parallel MUMPS and looks for MPI, so point it at mumps_common.
 :: - libspral is not available on win-64.
+:: - OpenMP is optional in Uno; with the Fortran language enabled, FindOpenMP
+::   also requires OpenMP for flang, which is not detected.
 cmake -S . -B build -G Ninja %CMAKE_ARGS% ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DBUILD_SHARED_LIBS=ON ^
   -DBUILD_STATIC_LIBS=OFF ^
   -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON ^
   -DENABLE_TESTS=OFF ^
-  -DUSE_OPENMP=ON ^
+  -DUSE_OPENMP=OFF ^
   -DHSL_RUNTIME_LOADING=ON ^
   -DHIGHS="%LIBRARY_LIB%\highs.lib" ^
   -DHIGHS_INCLUDE_DIR="%LIBRARY_INC%\highs" ^

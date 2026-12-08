@@ -23,7 +23,7 @@ source:
   sha256: e06ba23a96c9b2659afd5c2cd16d4f0b6f5971bf1c00386d79350525f1a38b48
   patches:
     # external Uno is never found on case-sensitive file systems (to upstream)
-    - patches/0001-Fix-discovery-of-an-external-Uno-on-case-sensitive-file-systems.patch
+    - patches/0001-Fix-discovery-of-an-external-Uno-on-case-sensitive-f.patch
     # CasADi 3.8.2 targets a fork of Uno 2.7.2; build against upstream Uno 2.9 (to upstream)
     - patches/0002-Support-the-Uno-2.9-solution-statuses.patch
   # 3.7.2 feedstock patches, re-evaluated against 3.8.2:
