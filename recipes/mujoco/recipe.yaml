@@ -514,7 +514,8 @@ outputs:
       - script:
           - python tests/usd_smoke.py python/mujoco/testdata/simple_usd_preview_surface.usda
           # upstream USD binding tests (exporter_test needs the full Python USD exporter deps)
-          - pytest --pyargs mujoco.usd -v -p no:cacheprovider -k "not exporter"
+          # (mujoco/usd has no __init__.py, so --pyargs does not work)
+          - python -c "import mujoco, os, sys, pytest; sys.exit(pytest.main([os.path.join(os.path.dirname(mujoco.__file__), 'usd'), '-v', '-p', 'no:cacheprovider', '-k', 'not exporter']))"
         files:
           recipe:
             - tests/usd_smoke.py
