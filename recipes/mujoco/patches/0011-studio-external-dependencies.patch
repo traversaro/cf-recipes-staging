@@ -6,7 +6,8 @@ Subject: [PATCH] Studio: build with externally provided dependencies, FHS asset 
 - MUJOCO_STUDIO_ASSETS_INSTALL_DIR, and look for the assets in
   <prefix>/share/mujoco/studio/assets as well
 - python studio on Windows: also accept a shared SDL2
-- link libdl for dladdr (glibc < 2.34)
+- link libdl for dladdr (glibc < 2.34) and AppKit/Foundation on macOS (they
+  came in transitively from the static SDL2)
 - mujoco-studio sdist: offline, no mujoco-studio-wasm requirement (the browser
   client of the web viewer is optional at runtime)
 
@@ -83,16 +84,21 @@ index df31064..a4040fa 100644
      "websockets>=13",
  ]
 diff --git a/studio/CMakeLists.txt b/studio/CMakeLists.txt
-index 4f0d915..cd85cce 100644
+index 4f0d915..40202bc 100644
 --- a/studio/CMakeLists.txt
 +++ b/studio/CMakeLists.txt
-@@ -130,18 +130,26 @@ target_link_libraries(${MUJOCO_STUDIO_PLATFORM_TARGET_NAME}
+@@ -130,18 +130,31 @@ target_link_libraries(${MUJOCO_STUDIO_PLATFORM_TARGET_NAME}
      implot
      mujoco::filament
      SDL2::SDL2-static
 +    # io/resources.cc uses dladdr (libdl is separate from libc before glibc 2.34)
 +    ${CMAKE_DL_LIBS}
  )
++if(APPLE)
++  # file_dialog_cocoa.mm / window_osx.mm: with a static SDL2 these frameworks come
++  # in transitively, with a shared SDL2 they must be linked explicitly.
++  target_link_libraries(${MUJOCO_STUDIO_PLATFORM_TARGET_NAME} "-framework AppKit" "-framework Foundation")
++endif()
  
  add_library(mujoco::platform ALIAS ${MUJOCO_STUDIO_PLATFORM_TARGET_NAME})
  
@@ -116,7 +122,7 @@ index 4f0d915..cd85cce 100644
                  "${STUDIO_ASSETS_STAGE_DIR}"
          COMMENT "Staging Studio fonts into ${STUDIO_ASSETS_STAGE_DIR}")
      if(MUJOCO_USE_FILAMENT)
-@@ -281,11 +289,16 @@ if(NOT EMSCRIPTEN)
+@@ -281,11 +294,16 @@ if(NOT EMSCRIPTEN)
        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT studio
        BUNDLE DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT studio
      )
