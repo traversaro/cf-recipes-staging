@@ -9,7 +9,7 @@ before being proposed to `conda-forge/staged-recipes` or to the feedstocks.
 | [`recipes/ggml`](recipes/ggml) | 1.2.0 | staged-recipes #35671 (new feedstock `ggml`) | builds + tests on linux-64, linux-aarch64, osx-arm64, win-64; CUDA 12.9 on demand |
 | [`recipes/llama.cpp`](recipes/llama.cpp) | 1.1.1 | llama.cpp-feedstock #153 | builds + tests (tiny inference, solver/upgrade tests) on the 4 platforms |
 | [`recipes/whisper.cpp`](recipes/whisper.cpp) | 1.9.6 | whisper.cpp-feedstock #20 | builds + real transcription test on the 4 platforms, on the external ggml and libllama |
-| [`recipes/mujoco`](recipes/mujoco) | 4.1.0 | mujoco-feedstock (supersedes #145/#147/#148) | core + USD outputs; Studio/Filament not done yet |
+| [`recipes/mujoco`](recipes/mujoco) | 4.1.0 | mujoco-feedstock (supersedes #145/#147/#148) | core, USD and Studio/Filament outputs (web viewer WASM client not packaged yet) |
 | [`recipes/libuno`](recipes/libuno) | 2.9.3 | staged-recipes (new feedstock `libuno`, Uno#600) | builds + C API solve test on the 4 platforms |
 | [`recipes/casadi`](recipes/casadi) | 3.8.2 | casadi-feedstock (supersedes #147) | split outputs, abi3, `casadi-uno`; all output tests pass on the 4 platforms |
 
@@ -22,6 +22,9 @@ osx-arm64, win-64):
 2. `llama.cpp` and `whisper.cpp`, against the ggml packages of step 1 (artifact
    used as a local channel);
 3. `mujoco`, independently.
+4. `libuno` then `casadi` (in the same job: the CasADi build uses that `libuno`),
+   independently. CasADi is abi3, so it is built once (`python_min`), not per
+   Python version.
 
 After each build `scripts/check_outputs.py` prints the file manifest of every
 package and **fails if the same file is shipped by two different packages**
@@ -254,23 +257,21 @@ case; MATLAB loading; global pinning migration for 3.8.
   The two-variant `libmujoco` design discussed in mujoco-feedstock #113/#129 is
   therefore probably not needed anymore: a `libmujoco-usd` + `mujoco-usd` pair of
   outputs depending on `openusd` looks sufficient. To be confirmed.
-* MuJoCo Studio/Filament (not done yet). What was found in 4.1.0:
-  * conda-forge `filament` 1.81.1 has shared libraries, `Filament::` CMake
-    targets (`filament`, `image`, `ktxreader`, ...) and `matc`; MuJoCo fetches
-    Filament rc/1.81.0 and uses in-tree targets `filament`/`image`/`ktxreader`
-    and the `matc` executable: needs a `MUJOCO_USE_SYSTEM_FILAMENT` patch to
-    `cmake/third_party_deps/filament.cmake` + `src/render/filament`.
-  * Dear ImGui (with the SDL2/OpenGL3 backends), ImPlot and the fonts
-    (Atkinson Hyperlegible Mono/Next, Font Awesome) are fetched at configure
-    time: they can become extra recipe sources (+ `FETCHCONTENT_SOURCE_DIR_*`),
-    unless the conda-forge `imgui`/`implot` packages ship the backends.
-  * `libwebp` and `sdl2` are on conda-forge (Studio links `SDL2::SDL2-static`,
-    to be patched to `SDL2::SDL2`).
-  * the Studio Python extensions (`mujoco._render_filament`,
-    `mujoco.studio._studio`, `...dear_imgui`, `...implot`) link the static
-    `mujoco_studio_platform` library, which `libmujoco` would have to install
-    (or the studio output builds it itself);
-  * the upstream `mujoco-studio` distribution depends on `mujoco-studio-wasm`,
-    the browser client of the web viewer, built with Emscripten: either an
-    Emscripten-built noarch output or a decision to ship Studio without the web
-    viewer.
+* MuJoCo Studio (`mujoco-studio`): the Filament renderer, the Studio platform
+  library and the `mujoco_studio` executable are built against the conda-forge
+  `filament` (shared libraries, `Filament::` targets, `matc`), `sdl2`, `libwebp`
+  and `libabseil` (`recipes/mujoco/conda_studio_deps.cmake` maps them to the
+  target names MuJoCo's `FetchPackage()` checks for). Dear ImGui and ImPlot are
+  built from source at the commits pinned by MuJoCo (with its own CMake files,
+  as the SDL2/OpenGL3 backends are needed) and the fonts are single-file recipe
+  sources, so the build needs no network. The upstream `mujoco-studio` Python
+  distribution is then built against a "Studio SDK" assembled like upstream's
+  `install_studio_platform` (`recipes/mujoco/make_studio_sdk.py`). Assets go to
+  `share/mujoco/studio/assets` (patch 0011 adds that location to the lookup).
+  Tests: extension imports, `pip check`, `mujoco-studio --help`, assets; no
+  rendering test yet (needs a GL/Vulkan context).
+* Not packaged yet: `mujoco-studio-wasm`, the browser client of the web viewer.
+  It is optional at runtime (`web_server.py` disables the browser client when the
+  module is missing) and is dropped from the `mujoco-studio` metadata. Building
+  it needs Emscripten 4.0.10 (conda-forge has `emscripten` 4.0.9) and Filament
+  built from source for WASM; it would be a `noarch: python` output.

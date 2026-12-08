@@ -21,11 +21,45 @@ source:
       - patches/0008-usd-system-openusd.patch
       - patches/0009-macos-optional-unexported-symbols-list.patch
       - patches/0010-usd-python-no-bundled-libraries.patch
+      - patches/0011-studio-external-dependencies.patch
   # Single-header dependency not packaged on conda-forge, used through
   # FETCHCONTENT_SOURCE_DIR_MARCHINGCUBECPP so that the build needs no network access
   - git: https://github.com/aparis69/MarchingCubeCpp.git
     rev: f03a1b3ec29b1d7d865691ca8aea4f1eb2c2873d
     target_directory: third_party/marchingcubecpp
+  # Studio: Dear ImGui (with the SDL2/OpenGL3 backends) and ImPlot at the commits
+  # pinned by cmake/third_party_deps, built with MuJoCo's own CMake files
+  - url: https://github.com/ocornut/imgui/archive/b48d1afbe8ee8b238e2961dc363a949dd7304e23.tar.gz
+    sha256: 747c5a465a05c4ef5b4a09e2e0e3d0ce2bc76b31420f0f5af33df470907cf893
+    target_directory: third_party/dear_imgui
+  - url: https://github.com/epezent/implot/archive/524f9fcd48d76c13fdf94c5ffbba8787a1ff7e39.tar.gz
+    sha256: 1a8f01f7676070b98af8316eb91b02f462c0c613343b8ba847ddfce363b9b9df
+    target_directory: third_party/implot
+  # Studio fonts (only the files that are used, at the same layout as the upstream repositories)
+  - url: https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/5d633f80fc654ef5fffa7cfc257528685158dcef/fonts/variable/AtkinsonHyperlegibleNext%5Bwght%5D.ttf
+    sha256: 5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745
+    file_name: AtkinsonHyperlegibleNext[wght].ttf
+    target_directory: third_party/atkinson_hyperlegible_next/fonts/variable
+  - url: https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next/5d633f80fc654ef5fffa7cfc257528685158dcef/OFL.txt
+    sha256: aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030
+    file_name: OFL.txt
+    target_directory: third_party/atkinson_hyperlegible_next
+  - url: https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next-mono/154d50362016cc3e873eb21d242cd0772384c8f9/fonts/ttf/AtkinsonHyperlegibleMono-Regular.ttf
+    sha256: 2c9a7b9fabebd5c746a808d8a1ef2f52e618850caad6ec4fd9f5c48f56e1c1af
+    file_name: AtkinsonHyperlegibleMono-Regular.ttf
+    target_directory: third_party/atkinson_hyperlegible_mono/fonts/ttf
+  - url: https://raw.githubusercontent.com/googlefonts/atkinson-hyperlegible-next-mono/154d50362016cc3e873eb21d242cd0772384c8f9/OFL.txt
+    sha256: 1ebb31cf7393164f20d10c1d48406cddb5314feff8465531cf1e4ba37e9dd740
+    file_name: OFL.txt
+    target_directory: third_party/atkinson_hyperlegible_mono
+  - url: https://raw.githubusercontent.com/FortAwesome/Font-Awesome/a8386aae19e200ddb0f6845b5feeee5eb7013687/fonts/fontawesome-webfont.ttf
+    sha256: aa58f33f239a0fb02f5c7a6c45c043d7a9ac9a093335806694ecd6d4edc0d6a8
+    file_name: fontawesome-webfont.ttf
+    target_directory: third_party/font_awesome/fonts
+  - url: https://raw.githubusercontent.com/FortAwesome/Font-Awesome/a8386aae19e200ddb0f6845b5feeee5eb7013687/README.md
+    sha256: 610427fe917f2b51ef69b5bfa9a7bfe3fcba59b1ccaf86a500a47e5fa1da322b
+    file_name: README.md
+    target_directory: third_party/font_awesome
 
 build:
   number: 0
@@ -528,6 +562,120 @@ outputs:
             - absl-py
 
   # -------------------------------------------------------------------------
+  # MuJoCo Studio (native viewer based on Filament + Dear ImGui + SDL2):
+  # upstream `mujoco-studio` Python distribution and the `mujoco_studio`
+  # executable. Python specific because of the extension modules.
+  # -------------------------------------------------------------------------
+  - package:
+      name: mujoco-studio
+    build:
+      script:
+        - if: unix
+          then: build_studio.sh
+        - if: win
+          then: bld_studio.bat
+      python:
+        entry_points:
+          - mujoco-studio = mujoco.studio.viewer:main
+    requirements:
+      build:
+        - cmake
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - ninja
+        - if: unix
+          then:
+            - make
+            - bash
+        - if: win
+          then:
+            - clang 19.*
+            - lld 19.*
+            - llvm-tools 19.*
+            - m2-base
+        - if: build_platform != target_platform
+          then:
+            - python
+            - cross-python_${{ target_platform }}
+            - filament
+      host:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - ${{ pin_subpackage("mujoco-core", exact=True) }}
+        - python
+        - pip
+        - setuptools
+        - python-build
+        - pybind11
+        - pybind11-abi
+        - numpy
+        # make_sdist.sh runs the binding code generator
+        - absl-py
+        - filament
+        - tsl_robin_map
+        - sdl2
+        - libwebp
+        - libabseil
+        - eigen
+        # only to configure/compile the (unpackaged) in-tree copy of libmujoco
+        - qhull
+        - tinyxml2
+        - libccd-double
+        - lodepng
+        - miniz
+        - glfw
+        - libtinyobjloader >=2.0.0rc13
+        - if: linux
+          then:
+            - libgl-devel
+      run:
+        - ${{ pin_subpackage("libmujoco", exact=True) }}
+        - ${{ pin_subpackage("mujoco-core", exact=True) }}
+        - python
+        - numpy
+        - websockets >=13
+      ignore_run_exports:
+        from_package:
+          - qhull
+          - tinyxml2
+          - libccd-double
+          - lodepng
+          - miniz
+          - glfw
+          - libtinyobjloader
+    tests:
+      - python:
+          imports:
+            - mujoco.studio
+            - mujoco.studio._studio
+            - mujoco.studio.dear_imgui.dear_imgui
+            - mujoco.studio.implot.implot
+            - mujoco._render_filament
+          pip_check: true
+      - script:
+          - mujoco-studio --help
+          - python -c "import mujoco, os; d = os.path.join(os.path.dirname(mujoco.__file__), 'studio', 'assets'); fs = sorted(os.listdir(d)); print(fs); assert 'fontawesome-webfont.ttf' in fs and any(f.endswith('.filamat') for f in fs)"
+          - if: unix
+            then:
+              - test -x $PREFIX/bin/mujoco_studio
+              - test -f $PREFIX/share/mujoco/studio/assets/fontawesome-webfont.ttf
+            else:
+              - if not exist %LIBRARY_BIN%\mujoco_studio.exe exit 1
+              - if not exist %LIBRARY_PREFIX%\share\mujoco\studio\assets\fontawesome-webfont.ttf exit 1
+        requirements:
+          run:
+            - python
+    about:
+      license: Apache-2.0 AND MIT AND OFL-1.1
+      license_file:
+        - LICENSE
+        - third_party/dear_imgui/LICENSE.txt
+        - third_party/implot/LICENSE
+        - third_party/atkinson_hyperlegible_next/OFL.txt
+        - third_party/atkinson_hyperlegible_mono/OFL.txt
+        - third_party/font_awesome/README.md
+
+  # -------------------------------------------------------------------------
   # Full installation
   # -------------------------------------------------------------------------
   - package:
@@ -539,7 +687,7 @@ outputs:
         - ${{ pin_subpackage("mujoco-simulate", exact=True) }}
         - ${{ pin_subpackage("mujoco-core", exact=True) }}
         - ${{ pin_subpackage("mujoco-python", exact=True) }}
-        # TODO: mujoco-studio (Studio + Filament), see README
+        - ${{ pin_subpackage("mujoco-studio", exact=True) }}
         # USD support is opt-in (`mujoco-usd`), see README
     tests:
       - python:
