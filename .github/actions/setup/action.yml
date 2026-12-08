@@ -11,6 +11,16 @@ runs:
       run: |
         pixi global install rattler-build
         echo "$HOME/.pixi/bin" >> "$GITHUB_PATH"
+    - name: Choose output directory
+      shell: bash
+      run: |
+        # keep paths short on Windows: MSVC's link.exe fails beyond MAX_PATH
+        # (e.g. in the vulkan-shaders-gen sub-build of ggml)
+        if [[ "$RUNNER_OS" == "Windows" ]]; then
+          echo "OUT=D:/o" >> "$GITHUB_ENV"
+        else
+          echo "OUT=$GITHUB_WORKSPACE/output" >> "$GITHUB_ENV"
+        fi
     - name: Fetch conda-forge pinning
       shell: bash
       run: python scripts/prepare_pinning.py ci/pinning

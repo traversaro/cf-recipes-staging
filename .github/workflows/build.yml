@@ -67,18 +67,18 @@ jobs:
           fi
           rattler-build build -r recipes/ggml \
             -m ci/pinning/conda_build_config.yaml -m recipes/ggml/variants.yaml "${extra[@]}" \
-            -c conda-forge --output-dir output
+            -c conda-forge --output-dir "$OUT"
       - name: Check package contents
         if: steps.gate.outputs.run == 'true'
         shell: bash
-        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py output
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
       - uses: actions/upload-artifact@v7
         if: steps.gate.outputs.run == 'true'
         with:
           name: ggml-${{ matrix.platform }}${{ matrix.cuda && '-cuda129' || '' }}
           path: |
-            output/*/*.conda
-            output/manifest.txt
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
@@ -105,29 +105,29 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ggml-${{ matrix.platform }}
-          path: output
+          path: ${{ env.OUT }}
       - name: Build llama.cpp
         shell: bash
         run: |
           rattler-build build -r recipes/llama.cpp \
             -m ci/pinning/conda_build_config.yaml \
-            -c conda-forge --output-dir output
+            -c conda-forge --output-dir "$OUT"
       - name: Build whisper.cpp
         shell: bash
         run: |
           rattler-build build -r recipes/whisper.cpp \
             -m ci/pinning/conda_build_config.yaml \
-            -c conda-forge --output-dir output
+            -c conda-forge --output-dir "$OUT"
       - name: Check package contents (no file shipped twice across ggml/llama.cpp/whisper.cpp)
         shell: bash
-        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py output
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
       - name: Solver and upgrade tests
         shell: bash
-        run: python scripts/test_solver.py output ${{ matrix.platform }}
+        run: python scripts/test_solver.py "$OUT" ${{ matrix.platform }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: llama-whisper-${{ matrix.platform }}
           path: |
-            output/*/*.conda
-            output/manifest.txt
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt
