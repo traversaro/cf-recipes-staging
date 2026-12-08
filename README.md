@@ -164,7 +164,7 @@ Feedstock-level changes versus 3.7.2:
   output is built once per platform: no duplicated python-independent
   plugin artifacts across Python jobs. Verified importing on 3.11, 3.14 and 3.15.
 * **Patches**: all five 3.7.2 patches are upstream or obsolete (see the
-  comment in `recipe.yaml`). Two new patches, both to upstream:
+  comment in `recipe.yaml`). Three new patches, all to upstream:
   * `FindUNO`: CasADi calls `find_package(UNO)` but ships `Finduno.cmake`,
     so an external Uno is never found on case-sensitive file systems (Linux).
     The patch falls back to the lower-case module instead of renaming the
@@ -173,7 +173,10 @@ Feedstock-level changes versus 3.7.2:
     upstream Uno 2.9 only `UNO_UNBOUNDED` (now `UNO_DIVERGING_ITERATE`/
     `UNO_UNBOUNDED_OBJECTIVE`) breaks. All 34 C API functions CasADi
     uses exist in 2.9.3, and the fork's features (SPRAL include dir,
-    HSL runtime loading, optional OpenMP) are upstream.
+    HSL runtime loading, optional OpenMP) are upstream
+  * Windows: the imported target of an external Uno was `SHARED IMPORTED`
+    with only `IMPORTED_LOCATION`, so linking failed (`uno-NOTFOUND`) because
+    `Finduno.cmake` finds the import library; now `UNKNOWN IMPORTED`..
 * `WITH_EXAMPLES=OFF`: 3.8.2 otherwise installs ~25 demo executables with
   generic names (`race_car`, `rosenbrock`, ...) into `bin/`, some linking
   the IPOPT plugin. 3.7.2 shipped only `casadi-cli`.

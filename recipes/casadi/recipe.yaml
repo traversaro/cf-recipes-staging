@@ -26,6 +26,8 @@ source:
     - patches/0001-Fix-discovery-of-an-external-Uno-on-case-sensitive-f.patch
     # CasADi 3.8.2 targets a fork of Uno 2.7.2; build against upstream Uno 2.9 (to upstream)
     - patches/0002-Support-the-Uno-2.9-solution-statuses.patch
+    # the imported target of an external Uno has no import library on Windows (to upstream)
+    - patches/0003-Fix-linking-an-external-Uno-on-Windows.patch
   # 3.7.2 feedstock patches, re-evaluated against 3.8.2:
   #   0001 qpOASES namespace rename -> upstream (casadi#2965)
   #   0003 modernize Python find_package -> obsolete (CasadiFindPython.cmake)
