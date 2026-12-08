@@ -125,7 +125,7 @@ are written but **untested**.
 ### `libuno` 2.9.3
 
 * Native shared library + C API headers (`include/uno`), built with HiGHS,
-  sequential MUMPS + METIS and (Unix) SPRAL; HSL is loaded at runtime via
+  sequential MUMPS + METIS and (Linux only: no conda-forge build elsewhere) SPRAL; HSL is loaded at runtime via
   `dlopen` (`HSL_RUNTIME_LOADING=ON`), as in CasADi's own Uno build.
 * Patch: adds `VERSION`/`SOVERSION` (`libuno.so.2.9`); upstream has none.
   `run_exports` pins `x.x` because Uno has no documented ABI policy.
@@ -136,9 +136,7 @@ are written but **untested**.
   into the Python extension instead of linking `libuno`, so a `libuno` + `unopy`
   single recipe needs an upstream CMake change (or a patch). Versions also
   differ (Uno 2.9.3 vs unopy 0.4.17).
-* Source is `git` + tag because GitHub archive downloads for cvanaret/Uno
-  were blocked from the prototyping workspace: switch to `url` + `sha256`
-  before submitting.
+
 
 ### `casadi` 3.8.2 outputs
 

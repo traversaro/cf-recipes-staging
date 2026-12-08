@@ -16,14 +16,18 @@ SOLVER_ARGS=(
   -DMETIS_LIBRARY="${PREFIX}/lib/libmetis${SHLIB_EXT}"
   -DMETIS_INCLUDE_DIR="${PREFIX}/include"
   -DMETIS_INCLUDE_DIRS="${PREFIX}/include"
-  # SPRAL SSIDS: alternative sparse symmetric indefinite linear solver
-  -DSPRAL="${PREFIX}/lib/libspral${SHLIB_EXT}"
-  -DSPRAL_INCLUDE_DIR="${PREFIX}/include"
   # BQPD is not (yet) redistributed on conda-forge, see cvanaret/Uno#600
   -DBQPD:FILEPATH=BQPD-NOTFOUND
   # AMPL executable is out of scope for the library package
   -DAMPLSOLVER:FILEPATH=AMPLSOLVER-NOTFOUND
 )
+
+# SPRAL SSIDS (alternative sparse symmetric indefinite solver): libspral is Linux-only on conda-forge
+if [[ "${target_platform}" == linux-* ]]; then
+  SOLVER_ARGS+=(-DSPRAL="${PREFIX}/lib/libspral${SHLIB_EXT}" -DSPRAL_INCLUDE_DIR="${PREFIX}/include")
+else
+  SOLVER_ARGS+=(-DSPRAL:FILEPATH=SPRAL-NOTFOUND)
+fi
 
 cmake -S . -B build -G Ninja ${CMAKE_ARGS} \
   -DCMAKE_BUILD_TYPE=Release \

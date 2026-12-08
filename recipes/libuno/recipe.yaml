@@ -9,11 +9,8 @@ package:
   version: ${{ version }}
 
 source:
-  # PROTOTYPE: switch to the tag tarball + sha256 before submitting to staged-recipes:
-  #   url: https://github.com/cvanaret/Uno/archive/refs/tags/v${{ version }}.tar.gz
-  # (the archive endpoint was not reachable from the prototyping workspace).
-  git: https://github.com/cvanaret/Uno.git
-  tag: v${{ version }}
+  url: https://github.com/cvanaret/Uno/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: abe9f63c1c1c82623aa56b76e8319bfee800d3a03cf75ced4fc05ac5619c8699
   patches:
     # Not upstream yet: give libuno a SONAME (major.minor) matching run_exports.
     - patches/0001-Add-VERSION-and-SOVERSION-to-the-shared-library.patch
@@ -36,7 +33,8 @@ requirements:
     - highs
     - mumps-seq
     - metis
-    - if: unix
+    # libspral is only built for Linux on conda-forge
+    - if: linux
       then: libspral
     - if: osx
       then: llvm-openmp
@@ -88,7 +86,7 @@ about:
   summary: Uno (Unifying Nonlinear Optimization), a modular solver for nonlinearly constrained optimization
   description: |
     Native C++ library and C API of Uno. Built with HiGHS, MUMPS (sequential),
-    METIS and, on Unix, SPRAL. HSL solvers (MA27/MA57/MA86) are loaded at runtime
+    METIS and, on Linux, SPRAL. HSL solvers (MA27/MA57/MA86) are loaded at runtime
     via dlopen if a libhsl is found. BQPD is not included, so the SQP presets
     (filtersqp, funnelsqp) can only solve problems whose QP subproblems are
     convex (HiGHS); the ipopt and filterslp presets are fully functional.
