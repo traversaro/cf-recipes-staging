@@ -27,6 +27,9 @@ requirements:
     - ${{ compiler('fortran') }}
     - cmake
     - ninja
+    # clang-cl on Windows, see build.bat
+    - if: win
+      then: clang
   host:
     - libblas
     - liblapack
