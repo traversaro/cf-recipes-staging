@@ -5,6 +5,7 @@ The upstream USD build targets the portable PyPI usd-core wheels (pre-C++11
 libstdc++ ABI, static libstdc++ tricks, python3.lib forwarding, copy of the
 OpenUSD libraries into the install prefix). None of that is wanted with the
 conda-forge openusd package, whose exported targets also need OpenGL::GL.
+Also install the decoder plugin DLL in bin/mujoco_plugin on Windows.
 
 ---
 diff --git a/CMakeLists.txt b/CMakeLists.txt
@@ -61,7 +62,7 @@ index b26ebf9..25dd982 100644
    # Link pure-C++ USD libraries against CPython's version-independent
    # python3.lib forwarder (PEP 384) and suppress pyconfig.h's auto-linked
 diff --git a/plugin/usd_decoder/CMakeLists.txt b/plugin/usd_decoder/CMakeLists.txt
-index cd33556..a76473b 100644
+index cd33556..9893a8b 100644
 --- a/plugin/usd_decoder/CMakeLists.txt
 +++ b/plugin/usd_decoder/CMakeLists.txt
 @@ -21,7 +21,7 @@ elseif(UNIX)
@@ -82,6 +83,15 @@ index cd33556..a76473b 100644
    target_link_libraries(usd_decoder_plugin PRIVATE
      -Wl,-lstdc++
      -Wl,--exclude-libs,libstdc++_nonshared.a
+@@ -87,6 +87,8 @@ target_link_options(usd_decoder_plugin PRIVATE
+ install(
+   TARGETS usd_decoder_plugin
+   LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++  # on Windows the DLL is a RUNTIME artifact
++  RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
+ )
+ 
+ target_link_libraries(usd_decoder_plugin PRIVATE ${PXR_LIBRARIES} usd usdGeom usdPhysics usdShade gf tf ar vt kind)
 diff --git a/python/mujoco/usd/CMakeLists.txt b/python/mujoco/usd/CMakeLists.txt
 index f6fbd2e..a5cf246 100644
 --- a/python/mujoco/usd/CMakeLists.txt
