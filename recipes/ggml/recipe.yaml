@@ -1,0 +1,460 @@
+schema_version: 1
+
+context:
+  version: "1.2.0"
+  build: 0
+  cuda_ver: ${{ cuda_compiler_version | default("None") }}
+  cuda_major: ${{ (cuda_compiler_version | default("None")) | split(".") | first }}
+  # ensure arm_variant_type gets detected as a used variable
+  touch_arm_variant_type: ${{ (arm_variant_type | default("None")) if (linux and aarch64) else "None" }}
+  # Backend selection per platform/variant (kept identical to the llama.cpp-feedstock matrix)
+  with_blas: ${{ osx or ((linux and x86_64 or win) and (cuda_compiler_version | default("None")) == "None") }}
+  with_vulkan: ${{ linux or win }}
+  with_metal: ${{ osx and arm64 }}
+  with_cuda: ${{ (cuda_compiler_version | default("None")) != "None" }}
+
+recipe:
+  name: ggml-split
+  version: ${{ version }}
+
+source:
+  url: https://github.com/ggml-org/ggml/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  patches:
+    - if: linux or win
+      then:
+        - patches/0001-vulkan-disable-spirv-opt-for-cm2-ocp.patch
+    # Look for dynamic backends next to libggml (relocatable, independent of the
+    # executable location and of CONDA_PREFIX), and install them there on Unix.
+    - patches/0002-search-dynamic-backends-next-to-libggml.patch
+
+build:
+  # CUDA variants get a higher build number so that they are preferred when __cuda is available
+  number: ${{ build if cuda_ver == "None" else build + 200 }}
+  string: '{%- if cuda_ver != "None" -%}cuda${{ cuda_ver | replace(".", "") }}_h${{ hash }}_${{ build }}{%- else -%}cpu_${{ blas_impl }}_h${{ hash }}_${{ build }}{%- endif -%}'
+
+outputs:
+  - staging:
+      name: ggml-build
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - if: with_cuda
+          then:
+            - ${{ compiler('cuda') }}
+        - if: with_cuda and linux and aarch64
+          then:
+            - arm-variant * ${{ arm_variant_type | default("None") }}
+        - cmake
+        - git
+        - ninja
+        - pkgconfig
+        - if: unix
+          then:
+            - patch
+      host:
+        - if: with_vulkan
+          then:
+            - libvulkan-headers
+            - libvulkan-loader
+            - shaderc
+            - spirv-headers
+        - if: with_cuda
+          then:
+            - cuda-version ${{ cuda_ver }}.*
+            - cuda-cudart-dev
+            - libcublas-dev
+        - if: with_blas and blas_impl == "mkl"
+          then:
+            - blas-devel * *_mkl
+            - mkl-devel
+        - if: osx
+          then:
+            - llvm-openmp
+    build:
+      script:
+        file: ${{ "bld.bat" if win else "build.sh" }}
+        env:
+          GGML_BLAS: ${{ "ON" if with_blas else "OFF" }}
+          GGML_BLAS_VENDOR: ${{ "Apple" if osx else ("Intel10_64_dyn" if blas_impl == "mkl" else "") }}
+          GGML_VULKAN: ${{ "ON" if with_vulkan else "OFF" }}
+          GGML_METAL: ${{ "ON" if with_metal else "OFF" }}
+          GGML_CUDA: ${{ "ON" if with_cuda else "OFF" }}
+          CF_CUDA_MAJOR: ${{ cuda_major }}
+          ARM_VARIANT_TYPE: ${{ arm_variant_type | default("None") }}
+
+  # ---------------------------------------------------------------------------
+  # Core runtime: everything installed that is not claimed by another output.
+  # Using the complement (exclude) instead of an include list means that a file
+  # newly installed by upstream lands here instead of silently disappearing.
+  # ---------------------------------------------------------------------------
+  - package:
+      name: libggml
+    inherit: ggml-build
+    build:
+      files:
+        include:
+          - "**"
+        exclude:
+          # libggml-devel
+          - if: unix
+            then:
+              - include/**
+              - lib/cmake/ggml/**
+              - lib/pkgconfig/ggml.pc
+              - lib/libggml.so
+              - lib/libggml-base.so
+              - lib/libggml.dylib
+              - lib/libggml-base.dylib
+            else:
+              - Library/include/**
+              - Library/lib/cmake/ggml/**
+              - Library/lib/pkgconfig/ggml.pc
+              - Library/lib/ggml.lib
+              - Library/lib/ggml-base.lib
+          # backend modules (see the backend outputs below)
+          - if: unix
+            then:
+              - lib/libggml-cpu*
+              - lib/libggml-blas*
+              - lib/libggml-vulkan*
+              - lib/libggml-cuda*
+              - lib/libggml-metal*
+            else:
+              - Library/bin/ggml-cpu*
+              - Library/bin/ggml-blas*
+              - Library/bin/ggml-vulkan*
+              - Library/bin/ggml-cuda*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      run_exports:
+        # upstream signals public API/ABI breaks with a major version bump
+        - ${{ pin_subpackage('libggml', upper_bound='x') }}
+      run_constraints:
+        # older builds of these packages vendored (and installed) their own ggml
+        - llama.cpp >=1!0
+        - whisper.cpp >=1.9.6
+    tests:
+      - package_contents:
+          files:
+            - if: linux
+              then:
+                - lib/libggml.so.1
+                - lib/libggml-base.so.1
+            - if: osx
+              then:
+                - lib/libggml.1.dylib
+                - lib/libggml-base.1.dylib
+            - if: win
+              then:
+                - Library/bin/ggml.dll
+                - Library/bin/ggml-base.dll
+      - script:
+          - if: unix
+            then:
+              - test ! -e "$PREFIX/include/ggml.h"
+              - test ! -e "$PREFIX/lib/cmake/ggml/ggml-config.cmake"
+              - test -z "$(ls $PREFIX/lib/libggml-cpu* 2>/dev/null)"
+            else:
+              - if exist %LIBRARY_INC%\ggml.h exit 1
+              - if exist %LIBRARY_LIB%\ggml.lib exit 1
+              - if exist %LIBRARY_BIN%\ggml-cpu-x64.dll exit 1
+
+  # ---------------------------------------------------------------------------
+  # Development files: headers, CMake/pkg-config files, linker symlinks/import libs
+  # ---------------------------------------------------------------------------
+  - package:
+      name: libggml-devel
+    inherit: ggml-build
+    build:
+      files:
+        - if: unix
+          then:
+            - include/**
+            - lib/cmake/ggml/**
+            - lib/pkgconfig/ggml.pc
+            - lib/libggml.so
+            - lib/libggml-base.so
+            - lib/libggml.dylib
+            - lib/libggml-base.dylib
+          else:
+            - Library/include/**
+            - Library/lib/cmake/ggml/**
+            - Library/lib/pkgconfig/ggml.pc
+            - Library/lib/ggml.lib
+            - Library/lib/ggml-base.lib
+    requirements:
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+      run_exports:
+        - ${{ pin_subpackage('libggml', upper_bound='x') }}
+    tests:
+      - package_contents:
+          include:
+            - ggml.h
+            - ggml-backend.h
+            - gguf.h
+          files:
+            - if: unix
+              then:
+                - lib/cmake/ggml/ggml-config.cmake
+                - lib/cmake/ggml/ggml-config-version.cmake
+              else:
+                - Library/lib/cmake/ggml/ggml-config.cmake
+                - Library/lib/ggml.lib
+      # Build a consumer with only the core + CPU backend installed, from a
+      # directory outside the prefix, and run it with CONDA_PREFIX unset.
+      - script:
+          - cmake -S tests/ggml-smoke -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          - cmake --build build
+          - if: unix
+            then:
+              - env -u CONDA_PREFIX ./build/ggml-smoke CPU
+            else:
+              - set "CONDA_PREFIX="
+              - build\ggml-smoke.exe CPU
+        files:
+          recipe:
+            - tests/ggml-smoke/
+        requirements:
+          build:
+            - ${{ compiler('c') }}
+            - ${{ compiler('cxx') }}
+            - ${{ stdlib('c') }}
+            - cmake
+            - ninja
+          run:
+            - ${{ pin_subpackage('libggml-cpu', exact=True) }}
+
+  # ---------------------------------------------------------------------------
+  # Backends. They are dlopen-ed by libggml, so they must come from the very same
+  # build as libggml (the backend interface is not covered by the public ABI policy).
+  # ---------------------------------------------------------------------------
+  - package:
+      name: libggml-cpu
+    inherit: ggml-build
+    build:
+      files:
+        - if: unix
+          then:
+            - lib/libggml-cpu*
+          else:
+            - Library/bin/ggml-cpu*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+        - if: osx
+          then:
+            - llvm-openmp
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+    tests:
+      - script:
+          - if: unix
+            then:
+              - ls $PREFIX/lib/libggml-cpu-*.so
+            else:
+              - dir %LIBRARY_BIN%\ggml-cpu-*.dll
+
+  - package:
+      name: libggml-blas
+    inherit: ggml-build
+    build:
+      skip: ${{ not with_blas }}
+      files:
+        - if: unix
+          then:
+            - lib/libggml-blas*
+          else:
+            - Library/bin/ggml-blas*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+        - if: blas_impl == "mkl"
+          then:
+            - blas-devel * *_mkl
+            - mkl-devel
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+    tests:
+      - package_contents:
+          files:
+            - if: unix
+              then:
+                - lib/libggml-blas.so
+              else:
+                - Library/bin/ggml-blas.dll
+
+  - package:
+      name: libggml-vulkan
+    inherit: ggml-build
+    build:
+      skip: ${{ not with_vulkan }}
+      files:
+        - if: unix
+          then:
+            - lib/libggml-vulkan*
+          else:
+            - Library/bin/ggml-vulkan*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+        - libvulkan-loader
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+    tests:
+      - package_contents:
+          files:
+            - if: unix
+              then:
+                - lib/libggml-vulkan.so
+              else:
+                - Library/bin/ggml-vulkan.dll
+
+  - package:
+      name: libggml-cuda
+    inherit: ggml-build
+    build:
+      skip: ${{ not with_cuda }}
+      files:
+        - if: unix
+          then:
+            - lib/libggml-cuda*
+          else:
+            - Library/bin/ggml-cuda*
+      dynamic_linking:
+        missing_dso_allowlist:
+          - if: win
+            then:
+              - "*/nvcuda.dll"
+          - if: linux
+            then:
+              - "*/libcuda.so.1"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - ${{ compiler('cuda') }}
+      host:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+        - cuda-version ${{ cuda_ver }}.*
+        - cuda-cudart-dev
+        - libcublas-dev
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+        - cuda-version ${{ cuda_ver }}.*
+        - __cuda
+    tests:
+      - package_contents:
+          files:
+            - if: unix
+              then:
+                - lib/libggml-cuda.so
+              else:
+                - Library/bin/ggml-cuda.dll
+
+  - package:
+      name: libggml-metal
+    inherit: ggml-build
+    build:
+      skip: ${{ not with_metal }}
+      files:
+        - lib/libggml-metal*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+    tests:
+      - package_contents:
+          files:
+            - lib/libggml-metal.so
+
+  # ---------------------------------------------------------------------------
+  # Convenience metapackage: all backends built for this variant
+  # ---------------------------------------------------------------------------
+  - package:
+      name: ggml
+    requirements:
+      run:
+        - ${{ pin_subpackage('libggml', exact=True) }}
+        - ${{ pin_subpackage('libggml-cpu', exact=True) }}
+        - if: with_blas
+          then:
+            - ${{ pin_subpackage('libggml-blas', exact=True) }}
+        - if: with_vulkan
+          then:
+            - ${{ pin_subpackage('libggml-vulkan', exact=True) }}
+        - if: with_cuda
+          then:
+            - ${{ pin_subpackage('libggml-cuda', exact=True) }}
+        - if: with_metal
+          then:
+            - ${{ pin_subpackage('libggml-metal', exact=True) }}
+    tests:
+      # No GPU is available on CI: GPU backends are only required to be loadable
+      # when running on CI with real hardware; here we require CPU (+BLAS) to load
+      # and print what else was discovered.
+      - if: build_platform == target_platform and not with_cuda
+        then:
+          - script:
+              - cmake -S tests/ggml-smoke -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+              - cmake --build build
+              - if: unix
+                then:
+                  - env -u CONDA_PREFIX ./build/ggml-smoke CPU ${{ "BLAS" if with_blas else "" }}
+                else:
+                  - set "CONDA_PREFIX="
+                  - build\ggml-smoke.exe CPU ${{ "BLAS" if with_blas else "" }}
+            files:
+              recipe:
+                - tests/ggml-smoke/
+            requirements:
+              build:
+                - ${{ compiler('c') }}
+                - ${{ compiler('cxx') }}
+                - ${{ stdlib('c') }}
+                - cmake
+                - ninja
+              run:
+                - ${{ pin_subpackage('libggml-devel', exact=True) }}
+
+about:
+  homepage: https://github.com/ggml-org/ggml
+  repository: https://github.com/ggml-org/ggml
+  summary: Tensor library for machine learning
+  description: |
+    ggml is a tensor library for machine learning, used by llama.cpp and whisper.cpp.
+    libggml contains the core runtime, libggml-devel the headers and CMake files,
+    libggml-<backend> the dynamically loaded backends, and ggml is a metapackage
+    installing all the backends built for the selected variant.
+  license: MIT
+  license_file: LICENSE
+
+extra:
+  feedstock-name: ggml
+  recipe-maintainers:
+    - traversaro
+    - jjerphan

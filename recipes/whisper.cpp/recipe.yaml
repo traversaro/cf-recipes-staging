@@ -1,0 +1,125 @@
+schema_version: 1
+
+context:
+  name: whisper.cpp
+  version: "1.9.6"
+  # whisper.cpp 1.9.6 vendors ggml 1.0.0; any ggml 1.x is API/ABI compatible
+  ggml_min: "1.0.0"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/ggml-org/whisper.cpp/archive/v${{ version }}.tar.gz
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+
+build:
+  number: 0
+  script:
+    - if: unix
+      then: |
+        set -euxo pipefail
+        cmake -S . -B build -G Ninja ${CMAKE_ARGS} \
+          -DBUILD_SHARED_LIBS=ON \
+          -DWHISPER_USE_SYSTEM_GGML=ON \
+          -DWHISPER_BUILD_IS_DEV=OFF \
+          -DWHISPER_BUILD_EXAMPLES=ON \
+          -DWHISPER_BUILD_SERVER=ON \
+          -DWHISPER_BUILD_TESTS=OFF \
+          -DWHISPER_SDL2=ON
+        cmake --build build
+        cmake --install build
+      else: |
+        cmake -S . -B build -G Ninja %CMAKE_ARGS% ^
+          -DBUILD_SHARED_LIBS=ON ^
+          -DWHISPER_USE_SYSTEM_GGML=ON ^
+          -DWHISPER_BUILD_IS_DEV=OFF ^
+          -DWHISPER_BUILD_EXAMPLES=ON ^
+          -DWHISPER_BUILD_SERVER=ON ^
+          -DWHISPER_BUILD_TESTS=OFF ^
+          -DWHISPER_SDL2=ON
+        if errorlevel 1 exit 1
+        cmake --build build
+        if errorlevel 1 exit 1
+        cmake --install build
+        if errorlevel 1 exit 1
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - ${{ compiler('cxx') }}
+    - cmake
+    - git
+    - ninja
+    - pkgconfig
+  host:
+    # No GPU/BLAS variants needed anymore: the backends are dynamically loaded
+    # modules provided by the ggml packages.
+    - libggml-devel >=${{ ggml_min }},<2 cpu_*
+    - sdl2
+  run:
+    # all backends built for the ggml variant picked by the solver
+    # (CUDA if __cuda is available, CPU/BLAS + Vulkan/Metal otherwise)
+    - ggml >=${{ ggml_min }},<2
+
+tests:
+  - package_contents:
+      bin:
+        - whisper-cli
+        - whisper-server
+        - whisper-bench
+        - whisper-stream
+      lib:
+        - whisper
+      include:
+        - whisper.h
+
+  - script:
+      - if: unix
+        then:
+          # ggml is not vendored anymore
+          - test ! -e "$PREFIX/include/ggml.h"
+        else:
+          - if exist %LIBRARY_INC%\ggml.h exit 1
+
+  - if: build_platform == target_platform
+    then:
+      - script:
+          - whisper-cli --help
+          # real transcription with the tiny English model, on CPU, CONDA_PREFIX unset
+          - python tests/download.py https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin ggml-tiny.en.bin
+          - if: unix
+            then:
+              - env -u CONDA_PREFIX whisper-cli -m ggml-tiny.en.bin -f samples/jfk.wav -otxt -of out -t 2
+              - cat out.txt
+              - grep -qi "country" out.txt
+            else:
+              - set "CONDA_PREFIX="
+              - whisper-cli -m ggml-tiny.en.bin -f samples\jfk.wav -otxt -of out -t 2
+              - type out.txt
+              - findstr /i "country" out.txt
+        files:
+          source:
+            - samples/jfk.wav
+          recipe:
+            - tests/download.py
+        requirements:
+          run:
+            - python
+            # deterministic on CI: no GPU backend
+            - ggml * cpu_*
+
+about:
+  homepage: https://github.com/ggml-org/whisper.cpp
+  repository: https://github.com/ggml-org/whisper.cpp
+  summary: Port of OpenAI's Whisper model in C/C++
+  license: MIT
+  license_file: LICENSE
+
+extra:
+  recipe-maintainers:
+    - pavelzw
+    - ruben-arts
+    - traversaro
