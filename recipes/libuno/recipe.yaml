@@ -1,0 +1,99 @@
+schema_version: 1
+
+context:
+  name: libuno
+  version: "2.9.3"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://github.com/cvanaret/Uno/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: abe9f63c1c1c82623aa56b76e8319bfee800d3a03cf75ced4fc05ac5619c8699
+  patches:
+    # Not upstream yet: give libuno a SONAME (major.minor) matching run_exports.
+    - patches/0001-Add-VERSION-and-SOVERSION-to-the-shared-library.patch
+
+build:
+  number: 0
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ stdlib('c') }}
+    - ${{ compiler('cxx') }}
+    # Uno uses the Fortran compiler for BLAS/LAPACK/BQPD name mangling (FortranCInterface)
+    - ${{ compiler('fortran') }}
+    - cmake
+    - ninja
+    # clang-cl on Windows, see build.bat
+    - if: win
+      then: clang
+  host:
+    - libblas
+    - liblapack
+    - highs
+    - mumps-seq
+    - metis
+    # libspral is only built for Linux on conda-forge
+    - if: linux
+      then: libspral
+    - if: osx
+      then: llvm-openmp
+  ignore_run_exports:
+    from_package:
+      # only used to detect Fortran name mangling; libuno links no Fortran runtime
+      - ${{ compiler('fortran') }}
+    by_name:
+      # Uno's CMake requires METIS next to MUMPS, but libuno does not link it directly.
+      - metis
+  run_exports:
+    # Uno has no documented ABI policy: pin to major.minor, as the SOVERSION.
+    - ${{ pin_subpackage('libuno', upper_bound='x.x') }}
+
+tests:
+  - package_contents:
+      lib:
+        - uno
+      include:
+        - uno/Uno_C_API.h
+        - uno/uno_int.h
+  - files:
+      recipe:
+        - test/test_uno_c.c
+    requirements:
+      run:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+    script:
+      - if: unix
+        then:
+          - ${CC} ${CFLAGS} -I${PREFIX}/include test/test_uno_c.c -o test_uno_c ${LDFLAGS} -L${PREFIX}/lib -luno -lm
+          # IPOPT-like interior point method with MUMPS
+          - ./test_uno_c ipopt
+          # SLP with HiGHS as LP solver. filtersqp/funnelsqp are NOT tested: without BQPD
+          # the QP subproblems go to HiGHS, which rejects nonconvex QPs (HS015 is nonconvex).
+          - ./test_uno_c filterslp
+        else:
+          - cl.exe /nologo /I%LIBRARY_INC% test\test_uno_c.c /link /LIBPATH:%LIBRARY_LIB% uno.lib /out:test_uno_c.exe
+          - test_uno_c.exe ipopt
+          - test_uno_c.exe filterslp
+
+about:
+  homepage: https://github.com/cvanaret/Uno
+  repository: https://github.com/cvanaret/Uno
+  documentation: https://unosolver.readthedocs.io
+  license: MIT
+  license_file: LICENSE
+  summary: Uno (Unifying Nonlinear Optimization), a modular solver for nonlinearly constrained optimization
+  description: |
+    Native C++ library and C API of Uno. Built with HiGHS, MUMPS (sequential),
+    METIS and, on Linux, SPRAL. HSL solvers (MA27/MA57/MA86) are loaded at runtime
+    via dlopen if a libhsl is found. BQPD is not included, so the SQP presets
+    (filtersqp, funnelsqp) can only solve problems whose QP subproblems are
+    convex (HiGHS); the ipopt and filterslp presets are fully functional.
+
+extra:
+  recipe-maintainers:
+    - traversaro
