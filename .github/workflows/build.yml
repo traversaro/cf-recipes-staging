@@ -26,10 +26,46 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # On pull requests only build the recipe groups touched by the change
+  # (everything is rebuilt when CI scripts change, on main and on dispatch)
+  # ---------------------------------------------------------------------------
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ggml: ${{ steps.decide.outputs.ggml }}
+      mujoco: ${{ steps.decide.outputs.mujoco }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: decide
+        shell: bash
+        run: |
+          # On a PR update compare with the previously tested head (the PR as a
+          # whole always touches every recipe); new PRs build everything.
+          before="${{ github.event.before }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            g=$([[ "${{ inputs.recipes }}" != "mujoco" ]] && echo true || echo false)
+            m=$([[ "${{ inputs.recipes }}" != "ggml-llama-whisper" ]] && echo true || echo false)
+          elif [[ "${{ github.event_name }}" == "pull_request" && -n "$before" ]] && git cat-file -e "$before" 2>/dev/null; then
+            files=$(git diff --name-only "$before" "$head")
+            echo "$files"
+            common=$(grep -E '^(\.github|scripts|ci)/' <<< "$files" || true)
+            g=$([[ -n "$common" ]] || grep -qE '^recipes/(ggml|llama\.cpp|whisper\.cpp)/' <<< "$files" && echo true || echo false)
+            m=$([[ -n "$common" ]] || grep -qE '^recipes/mujoco/' <<< "$files" && echo true || echo false)
+          else
+            g=true; m=true
+          fi
+          echo "ggml=$g" >> "$GITHUB_OUTPUT"
+          echo "mujoco=$m" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
   # Standalone ggml: libggml, libggml-devel, libggml-<backend>, ggml
   # ---------------------------------------------------------------------------
   ggml:
-    if: github.event_name != 'workflow_dispatch' || inputs.recipes != 'mujoco'
+    needs: changes
+    if: needs.changes.outputs.ggml == 'true'
     name: ggml (${{ matrix.platform }}${{ matrix.cuda && ', cuda 12.9' || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 360
@@ -85,9 +121,9 @@ jobs:
   # llama.cpp 1.x and whisper.cpp, both built against the standalone ggml
   # ---------------------------------------------------------------------------
   llama-whisper:
-    needs: ggml
+    needs: [changes, ggml]
     # run for every platform whose ggml build succeeded, even if another one failed
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.recipes != 'mujoco') }}
+    if: ${{ !cancelled() && needs.changes.outputs.ggml == 'true' }}
     name: llama.cpp + whisper.cpp (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
@@ -136,7 +172,8 @@ jobs:
   # MuJoCo 4.x
   # ---------------------------------------------------------------------------
   mujoco:
-    if: github.event_name != 'workflow_dispatch' || inputs.recipes != 'ggml-llama-whisper'
+    needs: changes
+    if: needs.changes.outputs.mujoco == 'true'
     name: mujoco (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 360
