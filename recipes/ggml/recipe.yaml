@@ -66,6 +66,8 @@ outputs:
             - cuda-version ${{ cuda_ver }}.*
             - cuda-cudart-dev
             - libcublas-dev
+            # nvml.h only: libnvidia-ml is loaded at runtime (installed by the driver)
+            - cuda-nvml-dev
         - if: with_blas and blas_impl == "mkl"
           then:
             - blas-devel * *_mkl
@@ -393,10 +395,15 @@ outputs:
         - cuda-version ${{ cuda_ver }}.*
         - cuda-cudart-dev
         - libcublas-dev
+        - cuda-nvml-dev
       run:
         - ${{ pin_subpackage('libggml', exact=True) }}
         - cuda-version ${{ cuda_ver }}.*
         - __cuda
+      ignore_run_exports:
+        from_package:
+          # only the header is used, NVML is dlopen-ed from the driver installation
+          - cuda-nvml-dev
     tests:
       - package_contents:
           files:

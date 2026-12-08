@@ -1,0 +1,154 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Studio: build with externally provided dependencies, FHS asset location
+
+- use the <dep>_SOURCE_DIR of the fonts instead of hardcoded _deps paths, so
+  that FETCHCONTENT_SOURCE_DIR_<DEP> can be used
+- MUJOCO_STUDIO_ASSETS_INSTALL_DIR, and look for the assets in
+  <prefix>/share/mujoco/studio/assets as well
+- python studio on Windows: also accept a shared SDL2
+- link libdl for dladdr (glibc < 2.34)
+- mujoco-studio sdist: offline, no mujoco-studio-wasm requirement (the browser
+  client of the web viewer is optional at runtime)
+
+---
+diff --git a/python/mujoco/CMakeLists.txt b/python/mujoco/CMakeLists.txt
+index 5a47299..6643420 100644
+--- a/python/mujoco/CMakeLists.txt
++++ b/python/mujoco/CMakeLists.txt
+@@ -218,7 +218,7 @@ if(MUJOCO_PYTHON_BUILD_STUDIO AND NOT TARGET mujoco::platform)
+ 
+    set(platform_system_libs)
+     if(WIN32)
+-      list(APPEND dep_libs SDL2-static)
++      list(APPEND dep_libs SDL2-static SDL2)  # SDL2: shared SDL2 (e.g. conda-forge)
+       set(platform_system_libs winmm setupapi version imm32 opengl32)
+     else()
+       list(APPEND dep_libs SDL2)
+diff --git a/python/studio/make_sdist.sh b/python/studio/make_sdist.sh
+index e536c4d..f699358 100755
+--- a/python/studio/make_sdist.sh
++++ b/python/studio/make_sdist.sh
+@@ -21,7 +21,7 @@ fi
+ package_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+ python_dir="$(cd -- "${package_dir}/.." >/dev/null 2>&1 && pwd)"
+ 
+-if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* ]]; then
++if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
+   package_dir="$(cygpath -m ${package_dir})"
+   python_dir="$(cygpath -m ${python_dir})"
+   readonly tmp_dir="$(TMPDIR="${LOCALAPPDATA//\\/$'/'}/Temp" mktemp -d)"
+@@ -30,10 +30,10 @@ else
+ fi
+ trap 'rm -rf "${tmp_dir}"' EXIT
+ 
+-python -m pip install --no-build-isolation \
+-    --index-url "${PYPI_INDEX_URL:-https://pypi.org/simple/}" \
+-    --upgrade --require-hashes \
+-    -r "${python_dir}"/make_sdist_requirements.txt
++#python -m pip install --no-build-isolation \
++#    --index-url "${PYPI_INDEX_URL:-https://pypi.org/simple/}" \
++#    --upgrade --require-hashes \
++#    -r "${python_dir}"/make_sdist_requirements.txt
+ pushd "${tmp_dir}"
+ cp "${package_dir}"/{MANIFEST.in,README.md,pyproject.toml,setup.py} .
+ if [[ -f "${python_dir}/LICENSES_THIRD_PARTY.md" ]]; then
+@@ -49,7 +49,7 @@ cp "${python_dir}"/mujoco/{CMakeLists.txt,gil.h,indexer_xmacro.h,indexers.h,priv
+ 
+ # Generate Filament bindings.
+ old_pythonpath="${PYTHONPATH}"
+-if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* ]]; then
++if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
+   export PYTHONPATH="${old_pythonpath};${python_dir}/mujoco/python/.."
+ else
+   export PYTHONPATH="${old_pythonpath}:${python_dir}/mujoco/python/.."
+@@ -65,7 +65,7 @@ cp "${python_dir}"/../LICENSE .
+ mkdir -p mujoco/cmake
+ cp -r "${python_dir}"/../cmake/* mujoco/cmake
+ 
+-python -m build --no-isolation . --sdist
++python -m build --no-isolation . --sdist --skip-dependency-check
+ tar -tf dist/mujoco_studio-*.tar.gz
+ popd
+ 
+diff --git a/python/studio/pyproject.toml b/python/studio/pyproject.toml
+index df31064..a4040fa 100644
+--- a/python/studio/pyproject.toml
++++ b/python/studio/pyproject.toml
+@@ -26,7 +26,6 @@ classifiers = [
+ ]
+ dependencies = [
+     "mujoco-core==4.1.0",
+-    "mujoco-studio-wasm==4.1.0",
+     "numpy",
+     "websockets>=13",
+ ]
+diff --git a/studio/CMakeLists.txt b/studio/CMakeLists.txt
+index 4f0d915..cd85cce 100644
+--- a/studio/CMakeLists.txt
++++ b/studio/CMakeLists.txt
+@@ -130,18 +130,26 @@ target_link_libraries(${MUJOCO_STUDIO_PLATFORM_TARGET_NAME}
+     implot
+     mujoco::filament
+     SDL2::SDL2-static
++    # io/resources.cc uses dladdr (libdl is separate from libc before glibc 2.34)
++    ${CMAKE_DL_LIBS}
+ )
+ 
+ add_library(mujoco::platform ALIAS ${MUJOCO_STUDIO_PLATFORM_TARGET_NAME})
+ 
++# The <dep>_SOURCE_DIR variables are set inside FetchPackage() (a function), so
++# query them here; this also honours FETCHCONTENT_SOURCE_DIR_<DEP>.
++include(FetchContent)
++foreach(_studio_font_dep atkinson_hyperlegible_next font_awesome atkinson_hyperlegible_mono)
++  FetchContent_GetProperties(${_studio_font_dep} SOURCE_DIR ${_studio_font_dep}_SOURCE_DIR)
++endforeach()
+ if(NOT TARGET mujoco_studio_assets)
+     set(STUDIO_ASSETS_STAGE_DIR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/assets)
+     add_custom_target(mujoco_studio_assets
+         COMMAND ${CMAKE_COMMAND} -E make_directory "${STUDIO_ASSETS_STAGE_DIR}"
+         COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-                "${CMAKE_BINARY_DIR}/_deps/atkinson_hyperlegible_next-src/fonts/variable/AtkinsonHyperlegibleNext[wght].ttf"
+-                "${CMAKE_BINARY_DIR}/_deps/font_awesome-src/fonts/fontawesome-webfont.ttf"
+-                "${CMAKE_BINARY_DIR}/_deps/atkinson_hyperlegible_mono-src/fonts/ttf/AtkinsonHyperlegibleMono-Regular.ttf"
++                "${atkinson_hyperlegible_next_SOURCE_DIR}/fonts/variable/AtkinsonHyperlegibleNext[wght].ttf"
++                "${font_awesome_SOURCE_DIR}/fonts/fontawesome-webfont.ttf"
++                "${atkinson_hyperlegible_mono_SOURCE_DIR}/fonts/ttf/AtkinsonHyperlegibleMono-Regular.ttf"
+                 "${STUDIO_ASSETS_STAGE_DIR}"
+         COMMENT "Staging Studio fonts into ${STUDIO_ASSETS_STAGE_DIR}")
+     if(MUJOCO_USE_FILAMENT)
+@@ -281,11 +289,16 @@ if(NOT EMSCRIPTEN)
+       RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT studio
+       BUNDLE DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT studio
+     )
++    # Where the Studio assets are installed. The default (next to the
++    # executable) is fine for a self-contained install; distributions can use
++    # e.g. share/mujoco/studio, which studio/io/resources.cc also searches.
++    set(MUJOCO_STUDIO_ASSETS_INSTALL_DIR "${CMAKE_INSTALL_BINDIR}" CACHE STRING
++        "Directory (relative to the install prefix) in which the Studio assets/ directory is installed")
+     get_target_property(IS_BUNDLE mujoco_studio MACOSX_BUNDLE)
+     if(NOT IS_BUNDLE)
+         install(
+           DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/assets"
+-          DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT studio
++          DESTINATION "${MUJOCO_STUDIO_ASSETS_INSTALL_DIR}" COMPONENT studio
+         )
+     endif()
+ endif()
+diff --git a/studio/io/resources.cc b/studio/io/resources.cc
+index b07af92..3455f68 100644
+--- a/studio/io/resources.cc
++++ b/studio/io/resources.cc
+@@ -47,6 +47,13 @@ std::string Resolve(std::string_view path) {
+   if (std::filesystem::exists(module_dir / "assets")) {
+     return (module_dir / "assets" / subpath).string();
+   }
++  // FHS-style installs (e.g. conda-forge): <prefix>/bin/mujoco_studio with the
++  // assets in <prefix>/share/mujoco/studio/assets.
++  std::filesystem::path share_assets =
++      module_dir.parent_path() / "share" / "mujoco" / "studio" / "assets";
++  if (std::filesystem::exists(share_assets)) {
++    return (share_assets / subpath).string();
++  }
+   // For a module at the Python package root such as mujoco/_render_filament,
+   // assets are staged in the studio package directory.
+   std::filesystem::path studio_assets = module_dir / "studio" / "assets";

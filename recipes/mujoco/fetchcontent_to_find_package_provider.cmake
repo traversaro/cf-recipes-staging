@@ -12,7 +12,18 @@ include(FetchContent)
 # - newton-usd-schemas: schema files only, taken from the conda-forge
 #   newton-usd-schemas package through FETCHCONTENT_SOURCE_DIR_NEWTON-USD-SCHEMAS
 # (the recipe sets FETCHCONTENT_SOURCE_DIR_<NAME>, so nothing is downloaded)
-set(MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH marchingcubecpp newton-usd-schemas)
+# - dear_imgui, implot (built from source with MuJoCo's own CMake, including the
+#   SDL2/OpenGL3 backends) and the Studio fonts: recipe sources
+set(MUJOCO_CONDA_FETCHCONTENT_PASSTHROUGH
+  marchingcubecpp
+  newton-usd-schemas
+  dear_imgui
+  implot
+  atkinson_hyperlegible_mono
+  atkinson_hyperlegible_next
+  font_awesome
+)
+
 
 macro(fetchcontent_to_find_package_provider method dep_name)
   if("${method}" STREQUAL "FETCHCONTENT_MAKEAVAILABLE_SERIAL")
