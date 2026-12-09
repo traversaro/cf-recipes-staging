@@ -6,7 +6,7 @@ before being proposed to `conda-forge/staged-recipes` or to the feedstocks.
 
 | Recipe | Version | Target | Status |
 |---|---|---|---|
-| [`recipes/ggml`](recipes/ggml) | 1.2.0 | staged-recipes #35671 (new feedstock `ggml`) | builds + tests on linux-64, linux-aarch64, osx-arm64, win-64; CUDA 12.9 on demand |
+| [`recipes/ggml`](recipes/ggml) | 1.2.0 | staged-recipes #35671 (new feedstock `ggml`) | builds + tests on linux-64, linux-aarch64, osx-arm64, win-64; CUDA 12.9 on demand (validated: run 48130650771, ~3.5 h) |
 | [`recipes/llama.cpp`](recipes/llama.cpp) | 1.1.1 | llama.cpp-feedstock #153 | builds + tests (tiny inference, solver/upgrade tests) on the 4 platforms |
 | [`recipes/whisper.cpp`](recipes/whisper.cpp) | 1.9.6 | whisper.cpp-feedstock #20 | builds + real transcription test on the 4 platforms, on the external ggml and libllama |
 | [`recipes/mujoco`](recipes/mujoco) | 4.1.0 | mujoco-feedstock (supersedes #145/#147/#148) | core, USD and Studio/Filament outputs (web viewer WASM client not packaged yet) |
@@ -28,8 +28,11 @@ llama.cpp SemVer transition with pixi (fresh install, upgrade from `llama.cpp
 12767`, `llama-cpp` alias, conflicts with old vendoring builds).
 
 The conda-forge global pinning is fetched at run time
-(`scripts/prepare_pinning.py`). The CUDA 12.9 ggml variant is slow and only
-built on `workflow_dispatch` with `cuda: true`. MuJoCo is built for a single
+(`scripts/prepare_pinning.py`). The CUDA 12.9 ggml variant is slow (~3.5 h for all conda-forge GPU
+architectures on a standard runner) and only built on `workflow_dispatch` with
+`cuda: true`. Last validation: `libggml-cuda` depends on `__cuda`, `cuda-cudart`,
+`libcublas` and `cuda-version 12.9.*`; NVML is only dlopened (`cuda-nvml-dev` is a
+build-time header dependency with its run_exports ignored). MuJoCo is built for a single
 Python version (`ci/variants/staging.yaml`) to keep CI time reasonable.
 
 To reproduce a build locally:
