@@ -1,0 +1,131 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Support building the USD libraries against a system OpenUSD (MUJOCO_USD_SYSTEM_OPENUSD)
+
+The upstream USD build targets the portable PyPI usd-core wheels (pre-C++11
+libstdc++ ABI, static libstdc++ tricks, python3.lib forwarding, copy of the
+OpenUSD libraries into the install prefix). None of that is wanted with the
+conda-forge openusd package, whose exported targets also need OpenGL::GL.
+Also install the decoder plugin DLL in bin/mujoco_plugin on Windows.
+
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f5e81c3..136b6ec 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -317,10 +317,12 @@ if(MUJOCO_WITH_USD)
+   include(third_party_deps/openusd)
+ 
+   get_filename_component(USD_INSTALL_ROOT "${pxr_DIR}/lib" ABSOLUTE)
+-  install(
+-    DIRECTORY ${USD_INSTALL_ROOT}/
+-    DESTINATION ${CMAKE_INSTALL_LIBDIR}
+-  )
++  if(NOT MUJOCO_USD_SYSTEM_OPENUSD)
++    install(
++      DIRECTORY ${USD_INSTALL_ROOT}/
++      DESTINATION ${CMAKE_INSTALL_LIBDIR}
++    )
++  endif()
+ 
+   add_subdirectory(src/experimental/usd)
+   add_subdirectory(plugin/usd_decoder)
+diff --git a/cmake/third_party_deps/openusd.cmake b/cmake/third_party_deps/openusd.cmake
+index b26ebf9..25dd982 100644
+--- a/cmake/third_party_deps/openusd.cmake
++++ b/cmake/third_party_deps/openusd.cmake
+@@ -16,6 +16,18 @@
+ # OpenUSD installation or they can build external_dependencies.
+ #
+ # We use QUIET here to provide a better error message when pxr is not found.
++# MUJOCO_USD_SYSTEM_OPENUSD: build against an OpenUSD built with the same toolchain
++# (e.g. conda-forge), instead of the prebuilt, portable PyPI usd-core wheels:
++# no pre-C++11 libstdc++ ABI, no static libstdc++ tricks, no python3.lib forwarding,
++# no copy of the OpenUSD libraries into the MuJoCo install prefix.
++option(MUJOCO_USD_SYSTEM_OPENUSD "OpenUSD is a system/distribution library, not the usd-core wheel" OFF)
++
++if(MUJOCO_USD_SYSTEM_OPENUSD)
++  # The exported pxr (and MaterialX) targets reference OpenGL::GL, which their
++  # config files do not always find themselves.
++  find_package(OpenGL)
++endif()
++
+ find_package(pxr
+   QUIET
+   HINTS "${CMAKE_BINARY_DIR}/_deps/openusd-build"
+@@ -39,6 +51,8 @@ endif()
+ 
+ if(WIN32)
+   add_compile_definitions(NOMINMAX)
++endif()
++if(WIN32 AND NOT MUJOCO_USD_SYSTEM_OPENUSD)
+ 
+   # Link pure-C++ USD libraries against CPython's version-independent
+   # python3.lib forwarder (PEP 384) and suppress pyconfig.h's auto-linked
+diff --git a/plugin/usd_decoder/CMakeLists.txt b/plugin/usd_decoder/CMakeLists.txt
+index cd33556..9893a8b 100644
+--- a/plugin/usd_decoder/CMakeLists.txt
++++ b/plugin/usd_decoder/CMakeLists.txt
+@@ -21,7 +21,7 @@ elseif(UNIX)
+ else()
+   set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_LIBDIR}")
+ endif()
+-if(UNIX AND NOT APPLE)
++if(UNIX AND NOT APPLE AND NOT MUJOCO_USD_SYSTEM_OPENUSD)
+   add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0 ARCH_HAS_GNU_STL_EXTENSIONS)
+   string(REPLACE "-stdlib=libc++" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+   foreach(
+@@ -59,7 +59,7 @@ elseif(UNIX)
+     BUILD_RPATH "$ORIGIN;$ORIGIN/..;$ORIGIN/../..;$ORIGIN/../../pxr;$ORIGIN/../../usd_core.libs;${USD_INSTALL_ROOT}"
+   )
+ endif()
+-if(UNIX AND NOT APPLE)
++if(UNIX AND NOT APPLE AND NOT MUJOCO_USD_SYSTEM_OPENUSD)
+   target_link_libraries(usd_decoder_plugin PRIVATE
+     -Wl,-lstdc++
+     -Wl,--exclude-libs,libstdc++_nonshared.a
+@@ -87,6 +87,8 @@ target_link_options(usd_decoder_plugin PRIVATE
+ install(
+   TARGETS usd_decoder_plugin
+   LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++  # on Windows the DLL is a RUNTIME artifact
++  RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
+ )
+ 
+ target_link_libraries(usd_decoder_plugin PRIVATE ${PXR_LIBRARIES} usd usdGeom usdPhysics usdShade gf tf ar vt kind)
+diff --git a/python/mujoco/usd/CMakeLists.txt b/python/mujoco/usd/CMakeLists.txt
+index f6fbd2e..a5cf246 100644
+--- a/python/mujoco/usd/CMakeLists.txt
++++ b/python/mujoco/usd/CMakeLists.txt
+@@ -41,13 +41,18 @@ endif()
+ 
+ if(WIN32)
+   add_compile_definitions(NOMINMAX)
+-elseif(UNIX AND NOT APPLE)
++elseif(UNIX AND NOT APPLE AND NOT MUJOCO_USD_SYSTEM_OPENUSD)
+   # Match PyPI's manylinux2014 usd-core wheel, which is built with GCC against
+   # the pre-C++11 libstdc++ ABI (_GLIBCXX_USE_CXX11_ABI=0 and
+   # ARCH_HAS_GNU_STL_EXTENSIONS).
+   add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=0 ARCH_HAS_GNU_STL_EXTENSIONS)
+ endif()
+ 
++if(MUJOCO_USD_SYSTEM_OPENUSD)
++  # The exported pxr (and MaterialX) targets reference OpenGL::GL, which their
++  # config files do not always find themselves.
++  find_package(OpenGL)
++endif()
+ find_package(
+   pxr REQUIRED
+   HINTS "${MUJOCO_LIBRARY_DIR}/.." "${MUJOCO_FRAMEWORK_DIR}" "${CMAKE_BINARY_DIR}/_deps/openusd-build"
+diff --git a/src/experimental/usd/CMakeLists.txt b/src/experimental/usd/CMakeLists.txt
+index 9a722c1..40476d2 100644
+--- a/src/experimental/usd/CMakeLists.txt
++++ b/src/experimental/usd/CMakeLists.txt
+@@ -38,7 +38,7 @@ set(DEFAULT_CXX_VISIBILITY_PROPS
+   CXX_VISIBILITY_PRESET default
+ )
+ 
+-if(UNIX AND NOT APPLE)
++if(UNIX AND NOT APPLE AND NOT MUJOCO_USD_SYSTEM_OPENUSD)
+   # Prebuilt OpenUSD (and PyPI's manylinux2014 usd-core wheel) is built with GCC
+   # against libstdc++ (_GLIBCXX_USE_CXX11_ABI=0 and ARCH_HAS_GNU_STL_EXTENSIONS
+   # for TfHashMap/TfHashSet) on Linux, so strip any global -stdlib=libc++ /

@@ -1,0 +1,206 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      recipes:
+        description: "Which recipe groups to build"
+        type: choice
+        options: [all, ggml-llama-whisper, mujoco]
+        default: all
+      cuda:
+        description: "Also build the (slow) linux-64 CUDA 12.9 ggml variant"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RATTLER_BUILD_ENABLE_GITHUB_INTEGRATION: "true"
+  RATTLER_BUILD_COLOR: "always"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # On pull requests only build the recipe groups touched by the change
+  # (everything is rebuilt when CI scripts change, on main and on dispatch)
+  # ---------------------------------------------------------------------------
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ggml: ${{ steps.decide.outputs.ggml }}
+      mujoco: ${{ steps.decide.outputs.mujoco }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: decide
+        shell: bash
+        run: |
+          # On a PR update compare with the previously tested head (the PR as a
+          # whole always touches every recipe); new PRs build everything.
+          before="${{ github.event.before }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            g=$([[ "${{ inputs.recipes }}" != "mujoco" ]] && echo true || echo false)
+            m=$([[ "${{ inputs.recipes }}" != "ggml-llama-whisper" ]] && echo true || echo false)
+          elif [[ "${{ github.event_name }}" == "pull_request" && -n "$before" ]] && git cat-file -e "$before" 2>/dev/null; then
+            files=$(git diff --name-only "$before" "$head")
+            echo "$files"
+            common=$(grep -E '^(\.github|scripts|ci)/' <<< "$files" || true)
+            g=$([[ -n "$common" ]] || grep -qE '^recipes/(ggml|llama\.cpp|whisper\.cpp)/' <<< "$files" && echo true || echo false)
+            m=$([[ -n "$common" ]] || grep -qE '^recipes/mujoco/' <<< "$files" && echo true || echo false)
+          else
+            g=true; m=true
+          fi
+          echo "ggml=$g" >> "$GITHUB_OUTPUT"
+          echo "mujoco=$m" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # Standalone ggml: libggml, libggml-devel, libggml-<backend>, ggml
+  # ---------------------------------------------------------------------------
+  ggml:
+    needs: changes
+    if: needs.changes.outputs.ggml == 'true'
+    name: ggml (${{ matrix.platform }}${{ matrix.cuda && ', cuda 12.9' || '' }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2025 }
+          - { platform: linux-64, os: ubuntu-latest, cuda: true }
+    steps:
+      - name: Skip CUDA unless requested
+        id: gate
+        shell: bash
+        run: |
+          if [[ "${{ matrix.cuda }}" == "true" && "${{ inputs.cuda }}" != "true" ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.run == 'true'
+      - uses: ./.github/actions/setup
+        if: steps.gate.outputs.run == 'true'
+      - name: Build ggml
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        run: |
+          extra=()
+          if [[ "${{ matrix.cuda }}" == "true" ]]; then
+            export CF_CUDA_ENABLED=True
+            extra+=(-m ci/variants/cuda129.yaml)
+          fi
+          rattler-build build -r recipes/ggml \
+            -m ci/pinning/conda_build_config.yaml -m recipes/ggml/variants.yaml "${extra[@]}" \
+            -c conda-forge --output-dir "$OUT"
+      - name: Check package contents
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.gate.outputs.run == 'true'
+        with:
+          name: ggml-${{ matrix.platform }}${{ matrix.cuda && '-cuda129' || '' }}
+          path: |
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # llama.cpp 1.x and whisper.cpp, both built against the standalone ggml
+  # ---------------------------------------------------------------------------
+  llama-whisper:
+    needs: [changes, ggml]
+    # run for every platform whose ggml build succeeded, even if another one failed
+    if: ${{ !cancelled() && needs.changes.outputs.ggml == 'true' }}
+    name: llama.cpp + whisper.cpp (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2025 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: ggml-${{ matrix.platform }}
+          path: ${{ env.OUT }}
+      - name: Build llama.cpp
+        shell: bash
+        run: |
+          rattler-build build -r recipes/llama.cpp \
+            -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Build whisper.cpp
+        shell: bash
+        run: |
+          rattler-build build -r recipes/whisper.cpp \
+            -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Check package contents (no file shipped twice across ggml/llama.cpp/whisper.cpp)
+        shell: bash
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - name: Solver and upgrade tests
+        shell: bash
+        run: python scripts/test_solver.py "$OUT" ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: llama-whisper-${{ matrix.platform }}
+          path: |
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt
+
+  # ---------------------------------------------------------------------------
+  # MuJoCo 4.x
+  # ---------------------------------------------------------------------------
+  mujoco:
+    needs: changes
+    if: needs.changes.outputs.mujoco == 'true'
+    name: mujoco (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2025 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build mujoco
+        shell: bash
+        run: |
+          rattler-build build -r recipes/mujoco \
+            -m ci/pinning/conda_build_config.yaml -m ci/variants/staging.yaml -m recipes/mujoco/variants.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Check package contents
+        shell: bash
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mujoco-${{ matrix.platform }}
+          path: |
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt

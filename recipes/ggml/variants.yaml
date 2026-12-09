@@ -1,0 +1,15 @@
+# Recipe-local variant overrides (equivalent of the llama.cpp-feedstock conda_build_config.yaml)
+blas_impl:
+  - if: (linux and x86_64) or win
+    then: mkl
+  - if: linux and aarch64
+    then: openblas
+  - if: osx
+    then: accelerate
+
+c_stdlib_version:
+  - if: osx
+    then: "11.0"
+MACOSX_SDK_VERSION:
+  - if: osx
+    then: "26.1"

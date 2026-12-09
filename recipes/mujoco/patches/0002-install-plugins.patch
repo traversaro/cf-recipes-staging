@@ -1,0 +1,92 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Install the first-party plugins in bin/mujoco_plugin (MUJOCO_INSTALL_PLUGINS)
+
+---
+diff --git a/plugin/actuator/CMakeLists.txt b/plugin/actuator/CMakeLists.txt
+index 4d1cf1c..5d42670 100644
+--- a/plugin/actuator/CMakeLists.txt
++++ b/plugin/actuator/CMakeLists.txt
+@@ -42,3 +42,17 @@ target_link_options(
+   ${MUJOCO_MACOS_LINK_OPTIONS}
+   ${EXTRA_LINK_OPTIONS}
+ )
++
++if(MUJOCO_INSTALL_PLUGINS)
++  if(WIN32)
++    install(TARGETS actuator
++            ARCHIVE DESTINATION "$ENV{TEMP}"
++            LIBRARY DESTINATION "$ENV{TEMP}"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  else()
++    install(TARGETS actuator
++            ARCHIVE DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  endif()
++endif()
+diff --git a/plugin/package_uri/CMakeLists.txt b/plugin/package_uri/CMakeLists.txt
+index e527b25..1c4aec7 100644
+--- a/plugin/package_uri/CMakeLists.txt
++++ b/plugin/package_uri/CMakeLists.txt
+@@ -31,3 +31,17 @@ target_link_options(
+   ${MUJOCO_MACOS_LINK_OPTIONS}
+   ${EXTRA_LINK_OPTIONS}
+ )
++
++if(MUJOCO_INSTALL_PLUGINS)
++  if(WIN32)
++    install(TARGETS package_uri
++            ARCHIVE DESTINATION "$ENV{TEMP}"
++            LIBRARY DESTINATION "$ENV{TEMP}"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  else()
++    install(TARGETS package_uri
++            ARCHIVE DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  endif()
++endif()
+diff --git a/plugin/sdf/CMakeLists.txt b/plugin/sdf/CMakeLists.txt
+index 506e249..82cd0e6 100644
+--- a/plugin/sdf/CMakeLists.txt
++++ b/plugin/sdf/CMakeLists.txt
+@@ -52,3 +52,17 @@ target_link_options(
+   ${MUJOCO_MACOS_LINK_OPTIONS}
+   ${EXTRA_LINK_OPTIONS}
+ )
++
++if(MUJOCO_INSTALL_PLUGINS)
++  if(WIN32)
++    install(TARGETS sdf_plugin
++            ARCHIVE DESTINATION "$ENV{TEMP}"
++            LIBRARY DESTINATION "$ENV{TEMP}"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  else()
++    install(TARGETS sdf_plugin
++            ARCHIVE DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  endif()
++endif()
+diff --git a/plugin/sensor/CMakeLists.txt b/plugin/sensor/CMakeLists.txt
+index 4ab06df..1702b05 100644
+--- a/plugin/sensor/CMakeLists.txt
++++ b/plugin/sensor/CMakeLists.txt
+@@ -43,3 +43,17 @@ target_link_options(
+   ${MUJOCO_MACOS_LINK_OPTIONS}
+   ${EXTRA_LINK_OPTIONS}
+ )
++
++if(MUJOCO_INSTALL_PLUGINS)
++  if(WIN32)
++    install(TARGETS sensor
++            ARCHIVE DESTINATION "$ENV{TEMP}"
++            LIBRARY DESTINATION "$ENV{TEMP}"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  else()
++    install(TARGETS sensor
++            ARCHIVE DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            LIBRARY DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin"
++            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/mujoco_plugin")
++  endif()
++endif()

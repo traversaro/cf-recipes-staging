@@ -1,0 +1,313 @@
+schema_version: 1
+
+context:
+  version: "1.1.1"
+  # minimum ggml required by this llama.cpp release (version of its vendored copy)
+  ggml_min: "1.2.0"
+  build: 0
+
+recipe:
+  name: llama.cpp-split
+  version: ${{ version }}
+
+source:
+  url: https://github.com/ggml-org/llama.cpp/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: fc070bab744397dba8bff7caf1b14346ff6305418da6a456ac5b74e293e4ed7b
+  # The vendored ggml/ directory is never built: LLAMA_USE_SYSTEM_GGML=ON uses libggml.
+
+build:
+  number: ${{ build }}
+
+outputs:
+  - staging:
+      name: llama-cpp-build
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - cmake
+        - git
+        - ninja
+        - pkgconfig
+      host:
+        # Build against the CPU variant: with dynamically loaded backends
+        # llama.cpp itself is backend independent, so it needs no CUDA/BLAS variants.
+        - libggml-devel >=${{ ggml_min }},<2 cpu_*
+        - openssl
+    build:
+      script:
+        - if: unix
+          then: |
+            set -euxo pipefail
+            cmake -S . -B build -G Ninja ${CMAKE_ARGS} \
+              -DBUILD_SHARED_LIBS=ON \
+              -DLLAMA_USE_SYSTEM_GGML=ON \
+              -DLLAMA_BUILD_IS_DEV=OFF \
+              -DLLAMA_BUILD_TESTS=OFF \
+              -DLLAMA_BUILD_TOOLS=ON \
+              -DLLAMA_BUILD_EXAMPLES=ON \
+              -DLLAMA_BUILD_SERVER=ON \
+              -DLLAMA_BUILD_APP=ON \
+              -DLLAMA_TOOLS_INSTALL=ON \
+              -DLLAMA_OPENSSL=ON
+            cmake --build build
+            cmake --install build
+          else: |
+            cmake -S . -B build -G Ninja %CMAKE_ARGS% ^
+              -DBUILD_SHARED_LIBS=ON ^
+              -DLLAMA_USE_SYSTEM_GGML=ON ^
+              -DLLAMA_BUILD_IS_DEV=OFF ^
+              -DLLAMA_BUILD_TESTS=OFF ^
+              -DLLAMA_BUILD_TOOLS=ON ^
+              -DLLAMA_BUILD_EXAMPLES=ON ^
+              -DLLAMA_BUILD_SERVER=ON ^
+              -DLLAMA_BUILD_APP=ON ^
+              -DLLAMA_TOOLS_INSTALL=ON ^
+              -DLLAMA_OPENSSL=ON
+            if errorlevel 1 exit 1
+            cmake --build build
+            if errorlevel 1 exit 1
+            cmake --install build
+            if errorlevel 1 exit 1
+
+  # ---------------------------------------------------------------------------
+  # Native library (public C API, ABI stable within a major version)
+  # ---------------------------------------------------------------------------
+  - package:
+      name: libllama
+      version: ${{ version }}
+    inherit: llama-cpp-build
+    build:
+      files:
+        - if: unix
+          then:
+            - lib/libllama.so.*
+            - lib/libllama.*.dylib
+            - lib/libmtmd.so.*
+            - lib/libmtmd.*.dylib
+          else:
+            - Library/bin/llama.dll
+            - Library/bin/mtmd.dll
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        # run_exports: libggml >=1.2.0,<2
+        - libggml-devel >=${{ ggml_min }},<2 cpu_*
+      run_exports:
+        - ${{ pin_subpackage('libllama', upper_bound='x') }}
+      run_constraints:
+        # pre-1.0 llama.cpp packages vendored ggml and libllama: avoid clobbering
+        - llama.cpp >=1!0
+    tests:
+      - package_contents:
+          files:
+            - if: linux
+              then:
+                - lib/libllama.so.1
+                - lib/libmtmd.so.1
+            - if: osx
+              then:
+                - lib/libllama.1.dylib
+                - lib/libmtmd.1.dylib
+            - if: win
+              then:
+                - Library/bin/llama.dll
+                - Library/bin/mtmd.dll
+      - script:
+          - if: unix
+            then:
+              # headers belong to libllama-devel
+              - test ! -e "$PREFIX/include/llama.h"
+            else:
+              - if exist %LIBRARY_INC%\llama.h exit 1
+
+  # ---------------------------------------------------------------------------
+  # Development files
+  # ---------------------------------------------------------------------------
+  - package:
+      name: libllama-devel
+      version: ${{ version }}
+    inherit: llama-cpp-build
+    build:
+      files:
+        - if: unix
+          then:
+            - include/llama.h
+            - include/llama-cpp.h
+            - include/mtmd*.h
+            - lib/cmake/llama/**
+            - lib/pkgconfig/llama.pc
+            - lib/libllama.so
+            - lib/libllama.dylib
+            - lib/libmtmd.so
+            - lib/libmtmd.dylib
+          else:
+            - Library/include/llama.h
+            - Library/include/llama-cpp.h
+            - Library/include/mtmd*.h
+            - Library/lib/cmake/llama/**
+            - Library/lib/pkgconfig/llama.pc
+            - Library/lib/llama.lib
+            - Library/lib/mtmd.lib
+    requirements:
+      run:
+        - ${{ pin_subpackage('libllama', exact=True) }}
+        # llama-config.cmake calls find_package(ggml)
+        - libggml-devel >=${{ ggml_min }},<2
+      run_exports:
+        - ${{ pin_subpackage('libllama', upper_bound='x') }}
+    tests:
+      - package_contents:
+          include:
+            - llama.h
+            - llama-cpp.h
+            - mtmd.h
+      - script:
+          - python tests/download.py https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf stories260K.gguf
+          - cmake -S tests/llama-consumer -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          - cmake --build build
+          - if: unix
+            then:
+              - env -u CONDA_PREFIX ./build/llama-consumer stories260K.gguf
+            else:
+              - set "CONDA_PREFIX="
+              - build\llama-consumer.exe stories260K.gguf
+        files:
+          recipe:
+            - tests/llama-consumer/
+            - tests/download.py
+        requirements:
+          build:
+            - ${{ compiler('c') }}
+            - ${{ compiler('cxx') }}
+            - ${{ stdlib('c') }}
+            - cmake
+            - ninja
+          run:
+            - python
+            - libggml-cpu
+
+  # ---------------------------------------------------------------------------
+  # User-facing tools. Keeps the historical name, with epoch 1 so that it sorts
+  # above the pre-SemVer rolling versions (e.g. 12767 == 0!12767). Gets every file
+  # not claimed by libllama/libllama-devel (complement), so new upstream tools are
+  # never silently dropped.
+  # ---------------------------------------------------------------------------
+  - package:
+      name: llama.cpp
+      version: 1!${{ version }}
+    inherit: llama-cpp-build
+    build:
+      files:
+        include:
+          - "**"
+        exclude:
+          - if: unix
+            then:
+              - lib/libllama.so*
+              - lib/libllama.dylib
+              - lib/libllama.*.dylib
+              - lib/libmtmd.so*
+              - lib/libmtmd.dylib
+              - lib/libmtmd.*.dylib
+              - include/**
+              - lib/cmake/llama/**
+              - lib/pkgconfig/llama.pc
+            else:
+              - Library/bin/llama.dll
+              - Library/bin/mtmd.dll
+              - Library/include/**
+              - Library/lib/cmake/llama/**
+              - Library/lib/pkgconfig/llama.pc
+              - Library/lib/llama.lib
+              - Library/lib/mtmd.lib
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libllama', exact=True) }}
+        - libggml-devel >=${{ ggml_min }},<2 cpu_*
+        - openssl
+      run:
+        - ${{ pin_subpackage('libllama', exact=True) }}
+        # All backends built for the ggml variant chosen by the solver: the CUDA
+        # variant (higher build number) when __cuda is present, CPU/BLAS (+Vulkan,
+        # +Metal) otherwise. Select explicitly with e.g. `ggml=*=cpu_*`.
+        - ggml >=${{ ggml_min }},<2
+    tests:
+      - if: unix
+        then:
+          - script:
+              - |
+                for exe in llama llama-cli llama-server llama-completion llama-bench llama-quantize \
+                           llama-simple llama-gguf-split llama-imatrix llama-perplexity llama-tokenize \
+                           llama-mtmd-cli llama-embedding llama-batched-bench; do
+                  test -x "$PREFIX/bin/$exe" || { echo "missing $exe"; exit 1; }
+                done
+      - if: build_platform == target_platform
+        then:
+          - script:
+              - llama-cli --help
+              - llama-server --help
+              - python tests/download.py https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf stories260K.gguf
+              # actual (tiny) inference on CPU, with CONDA_PREFIX unset
+              - if: unix
+                then:
+                  - env -u CONDA_PREFIX llama-simple -m stories260K.gguf -n 16 -ngl 0 Once upon a time
+                else:
+                  - set "CONDA_PREFIX="
+                  - llama-simple -m stories260K.gguf -n 16 -ngl 0 Once upon a time
+            files:
+              recipe:
+                - tests/download.py
+            requirements:
+              run:
+                - python
+                # make the test deterministic: no GPU backend on CI
+                - ggml * cpu_*
+
+  # ---------------------------------------------------------------------------
+  # Epoch-free entry point: `llama-cpp 1.1.1` == `llama.cpp 1!1.1.1`
+  # ---------------------------------------------------------------------------
+  - package:
+      name: llama-cpp
+      version: ${{ version }}
+    build:
+      noarch: generic
+    requirements:
+      run:
+        - llama.cpp ==1!${{ version }}
+    tests:
+      - script:
+          - if: unix
+            then:
+              - test -x "$PREFIX/bin/llama-server"
+            else:
+              - if not exist %LIBRARY_BIN%\llama-server.exe exit 1
+
+about:
+  homepage: https://github.com/ggml-org/llama.cpp
+  repository: https://github.com/ggml-org/llama.cpp
+  summary: LLM inference in C/C++
+  description: |
+    libllama is the llama.cpp library, libllama-devel its development files,
+    llama.cpp the command line tools and server (llama-cpp is an epoch-free alias).
+    The ggml backends (CPU, BLAS, Vulkan, CUDA, Metal) come from the ggml packages.
+  license: MIT
+  license_file: LICENSE
+
+extra:
+  feedstock-name: llama.cpp
+  recipe-maintainers:
+    - traversaro
+    - jjerphan
+    - jonashaag
+    - frankier
+    - pavelzw
+    - xhochy

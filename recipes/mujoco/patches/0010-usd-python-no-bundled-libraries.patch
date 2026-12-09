@@ -1,0 +1,72 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] mujoco-usd: offline sdist, optionally do not bundle the native USD libraries
+
+On conda-forge the pxr module comes from the openusd package (no usd-core
+distribution), so drop that requirement from the metadata.
+
+---
+diff --git a/python/usd/make_sdist.sh b/python/usd/make_sdist.sh
+index 5ae8174..a662587 100755
+--- a/python/usd/make_sdist.sh
++++ b/python/usd/make_sdist.sh
+@@ -21,7 +21,7 @@ fi
+ package_dir="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+ python_dir="$(cd -- "${package_dir}/.." >/dev/null 2>&1 && pwd)"
+ 
+-if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* ]]; then
++if [[ "$(uname)" == CYGWIN* || "$(uname)" == MINGW* || "$(uname)" == MSYS* ]]; then
+   package_dir="$(cygpath -m ${package_dir})"
+   python_dir="$(cygpath -m ${python_dir})"
+   readonly tmp_dir="$(TMPDIR="${LOCALAPPDATA//\\/$'/'}/Temp" mktemp -d)"
+@@ -30,10 +30,10 @@ else
+ fi
+ trap 'rm -rf "${tmp_dir}"' EXIT
+ 
+-python -m pip install --no-build-isolation \
+-    --index-url "${PYPI_INDEX_URL:-https://pypi.org/simple/}" \
+-    --upgrade --require-hashes \
+-    -r "${python_dir}"/make_sdist_requirements.txt
++#python -m pip install --no-build-isolation \
++#    --index-url "${PYPI_INDEX_URL:-https://pypi.org/simple/}" \
++#    --upgrade --require-hashes \
++#    -r "${python_dir}"/make_sdist_requirements.txt
+ pushd "${tmp_dir}"
+ cp "${package_dir}"/pyproject.toml "${package_dir}"/setup.py \
+    "${package_dir}"/MANIFEST.in "${package_dir}"/README.md .
+@@ -66,7 +66,7 @@ cp -r "${python_dir}"/mujoco/usd/MjcPhysics/* mujoco/usd/MjcPhysics/
+ cp "${python_dir}"/../LICENSE .
+ cp -r "${python_dir}"/../cmake/* mujoco/cmake/
+ 
+-python -m build --no-isolation . --sdist
++python -m build --no-isolation . --sdist --skip-dependency-check
+ tar -tf dist/mujoco_usd-*.tar.gz
+ popd
+ 
+diff --git a/python/usd/pyproject.toml b/python/usd/pyproject.toml
+index d678788..3a3739d 100644
+--- a/python/usd/pyproject.toml
++++ b/python/usd/pyproject.toml
+@@ -29,7 +29,6 @@ dependencies = [
+     "mujoco-core==4.1.0",
+     "newton-usd-schemas",
+     "numpy",
+-    "usd-core==25.11",
+ ]
+ dynamic = ["readme"]
+ 
+diff --git a/python/usd/setup.py b/python/usd/setup.py
+index 71afc15..c2fa1dd 100644
+--- a/python/usd/setup.py
++++ b/python/usd/setup.py
+@@ -161,6 +161,11 @@ class BuildCMakeExtension(build_ext.build_ext):
+     raise RuntimeError('Cannot find MuJoCo library and/or include paths')
+ 
+   def _copy_usd_libraries_and_resources(self):
++    # conda-forge: the native USD libraries, the decoder plugin and the USD
++    # resources are shipped by the libmujoco-usd package in the environment
++    # (libmujoco_usd registers its resources relative to its own location).
++    if os.environ.get('MUJOCO_USD_BUNDLE_LIBRARIES', '1') == '0':
++      return
+     dst_usd_dir = os.path.join(self.build_lib, 'mujoco', '_usd')
+     os.makedirs(dst_usd_dir, exist_ok=True)
+ 

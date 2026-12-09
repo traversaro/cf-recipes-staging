@@ -1,0 +1,22 @@
+name: source-hashes
+# Prints the sha256 of the source archives referenced by the recipes
+# (GitHub archive downloads are not reachable from every development environment).
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  hashes:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash
+        run: |
+          for url in \
+            https://github.com/ggml-org/ggml/archive/refs/tags/v1.2.0.tar.gz \
+            https://github.com/ggml-org/llama.cpp/archive/refs/tags/v1.1.1.tar.gz \
+            https://github.com/ggml-org/whisper.cpp/archive/v1.9.6.tar.gz \
+            https://github.com/google-deepmind/mujoco/archive/refs/tags/4.1.0.tar.gz \
+            https://github.com/ocornut/imgui/archive/b48d1afbe8ee8b238e2961dc363a949dd7304e23.tar.gz \
+            https://github.com/epezent/implot/archive/524f9fcd48d76c13fdf94c5ffbba8787a1ff7e39.tar.gz \
+            ; do
+            echo "$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)  $url"
+          done
