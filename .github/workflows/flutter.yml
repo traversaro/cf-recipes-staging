@@ -54,7 +54,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           python scripts/select_variant.py recipes/emscripten/variants.yaml emscripten_version=${{ matrix.emscripten }} > v.yaml
-          rattler-build build -r recipes/emscripten -m ci/pinning/conda_build_config.yaml -m v.yaml \
+          scripts/build_with_retry.sh -r recipes/emscripten -m ci/pinning/conda_build_config.yaml -m v.yaml \
             -c conda-forge --output-dir "$OUT"
       - run: rm -rf "$OUT"/bld "$OUT"/src_cache
       - uses: actions/upload-artifact@v7
@@ -84,7 +84,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           python scripts/select_variant.py recipes/flutter-engine/variants.yaml flutter_engine_mode=${{ matrix.mode }} > v.yaml
-          rattler-build build -r recipes/flutter-engine -m ci/pinning/conda_build_config.yaml -m v.yaml \
+          scripts/build_with_retry.sh -r recipes/flutter-engine -m ci/pinning/conda_build_config.yaml -m v.yaml \
             -c conda-forge --output-dir "$OUT"
       - run: rm -rf "$OUT"/bld "$OUT"/src_cache
       - uses: actions/upload-artifact@v7
@@ -108,7 +108,7 @@ jobs:
       - name: Build
         run: |
           pixi exec --spec rattler-index -- rattler-index fs "$OUT"
-          rattler-build build -r recipes/flutter -m ci/pinning/conda_build_config.yaml \
+          scripts/build_with_retry.sh -r recipes/flutter -m ci/pinning/conda_build_config.yaml \
             -c conda-forge --output-dir "$OUT"
       - uses: actions/upload-artifact@v7
         with:
@@ -138,7 +138,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pixi exec --spec rattler-index -- rattler-index fs local-channel
-          rattler-build build -r recipes/flutter-web-sdk -m ci/pinning/conda_build_config.yaml \
+          scripts/build_with_retry.sh -r recipes/flutter-web-sdk -m ci/pinning/conda_build_config.yaml \
             -m recipes/flutter-web-sdk/variants.yaml \
             -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
       - run: rm -rf "$OUT"/bld "$OUT"/src_cache
@@ -170,7 +170,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pixi exec --spec rattler-index -- rattler-index fs local-channel
-          rattler-build build -r recipes/pyodide-core -m ci/pinning/conda_build_config.yaml \
+          scripts/build_with_retry.sh -r recipes/pyodide-core -m ci/pinning/conda_build_config.yaml \
             -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
       - run: rm -rf "$OUT"/bld "$OUT"/src_cache
       - name: Load binary packages of the Pyodide project
