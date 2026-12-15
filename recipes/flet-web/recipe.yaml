@@ -17,7 +17,7 @@ source:
     sha256: 84c7d436ef1619046762cea26bd319281e0ba3155f288ba82464857546225dda
   # Flutter/Dart sources of the web client (+ LICENSE)
   - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
-    sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    sha256: acb70589dfdc5003b9d02a43fd8643cd04b4bd446793e0cd28b5bbf59a649ac6
     target_directory: flet-src
   # Build tool only, not redistributed as such (see README.md: CanvasKit/skwasm)
   - url: https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${{ flutter_version }}-stable.tar.xz
