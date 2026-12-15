@@ -88,6 +88,17 @@ tests:
     files:
       recipe:
         - tests/test_browser.py
+  # Upstream's test suite
+  - script:
+      - python -m pytest flet-src/sdk/python/packages/flet-web/tests -p no:cacheprovider
+    requirements:
+      run:
+        - pytest >=7.2
+        - pytest-asyncio >=1.1
+        - httpx
+    files:
+      source:
+        - flet-src/sdk/python/packages/flet-web/tests/
 
 about:
   homepage: https://flet.dev

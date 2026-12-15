@@ -70,12 +70,19 @@ link "${PREFIX}/include/nlohmann" flutter/third_party/json/include/nlohmann
 link "${PREFIX}/include/vma/vk_mem_alloc.h" flutter/third_party/vulkan_memory_allocator/include/vk_mem_alloc.h
 
 # --- configure and build ----------------------------------------------------
+# The tests only run in the debug build, like upstream
+gn_args="is_official_build=true is_clang=true use_default_linux_sysroot=false flutter_prebuilt_dart_sdk=true"
+if [[ "${mode}" == debug ]]; then
+  gn_args+=" enable_unittests=true test_enable_gl=false test_enable_vulkan=false"
+else
+  gn_args+=" enable_unittests=false"
+fi
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig"
 python flutter/tools/gn \
   --target-os linux --linux-cpu "${cpu}" --runtime-mode "${mode}" \
   --prebuilt-dart-sdk --no-goma --no-lto --no-dart-version-git-info \
   --build-engine-artifacts \
-  --gn-args="is_official_build=true is_clang=true use_default_linux_sysroot=false flutter_prebuilt_dart_sdk=true enable_unittests=false"
+  --gn-args="${gn_args}"
 out="out/linux_${mode}_${cpu}"
 
 targets=(libflutter_linux_gtk.so gen_snapshot flutter/shell/platform/linux:publish_headers_linux)
@@ -96,6 +103,16 @@ ninja -C "${out}" -j"${CPU_COUNT}" \
   flatc_shader_bundle_flatbuffers flatc_shader_archive_flatbuffers
 # -k: report all the failures of a run that takes an hour
 ninja -k 50 -C "${out}" -j"${CPU_COUNT}" "${targets[@]}"
+
+# --- upstream tests -------------------------------------------------------------
+if [[ "${mode}" == debug ]]; then
+  mapfile -t tests < <(grep -v '^#' "${RECIPE_DIR}/upstream_tests.txt")
+  ninja -k 50 -C "${out}" -j"${CPU_COUNT}" "${tests[@]}" \
+    flutter/testing/dart:dart flutter/testing/smoke_test_failure:smoke_test_failure
+  # the runner passes this file on; the ICU data are in the library
+  [[ -e "${out}/icudtl.dat" ]] || touch "${out}/icudtl.dat"
+  "${RECIPE_DIR}/upstream_tests.sh" "${out}"
+fi
 
 # --- install in the layout of Flutter's artifact cache ------------------------
 cache="${PREFIX}/share/flutter/bin/cache"

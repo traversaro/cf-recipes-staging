@@ -65,6 +65,18 @@ tests:
     files:
       recipe:
         - tests/test_flutter.sh
+  # Upstream's test suites: about 17000 tests, 20-30 minutes, 8 GB of temporary files
+  - script:
+      - bash tests/test_upstream.sh
+    requirements:
+      run:
+        - python
+    files:
+      source:
+        - packages/flutter_tools/test/
+      recipe:
+        - tests/test_upstream.sh
+        - tests/upstream_workspace.sh
 
 about:
   homepage: https://flutter.dev

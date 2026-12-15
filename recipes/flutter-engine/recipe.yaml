@@ -110,6 +110,8 @@ requirements:
     - pkg-config
     # with a version: a bare `python` means one build per Python version
     - python >=3.11
+    - if: flutter_engine_mode == "debug"
+      then: xorg-xvfb
     - git
   host:
     - gtk3

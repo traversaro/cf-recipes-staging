@@ -8,11 +8,15 @@ package:
   version: ${{ version }}
 
 source:
-  url: https://pypi.org/packages/source/f/flet-desktop/flet_desktop-${{ version }}.tar.gz
-  sha256: 913238e1c726b7bf956f4477c8ac4f9da8f2226232811c600a8f5bb76bbb9b1f
-  patches:
-    # Linux: prefer the client of the (experimental) flet-desktop-client package
-    - patches/0001-Linux-use-the-client-of-the-flet-desktop-client-cond.patch
+  - url: https://pypi.org/packages/source/f/flet-desktop/flet_desktop-${{ version }}.tar.gz
+    sha256: 913238e1c726b7bf956f4477c8ac4f9da8f2226232811c600a8f5bb76bbb9b1f
+    patches:
+      # Linux: prefer the client of the (experimental) flet-desktop-client package
+      - patches/0001-Linux-use-the-client-of-the-flet-desktop-client-cond.patch
+  # upstream's tests are not in the sdist
+  - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: acb70589dfdc5003b9d02a43fd8643cd04b4bd446793e0cd28b5bbf59a649ac6
+    target_directory: flet-src
 
 build:
   number: 0
@@ -37,6 +41,16 @@ tests:
       python_version:
         - ${{ python_min }}.*
         - "*"
+  # Upstream's test suite
+  - script:
+      - python -m pytest flet-src/sdk/python/packages/flet-desktop/tests -p no:cacheprovider
+    requirements:
+      run:
+        - pytest >=7.2
+        - pytest-asyncio >=1.1
+    files:
+      source:
+        - flet-src/sdk/python/packages/flet-desktop/tests/
 
 about:
   homepage: https://flet.dev

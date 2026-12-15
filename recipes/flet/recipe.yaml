@@ -12,10 +12,14 @@ package:
   version: ${{ version }}
 
 source:
-  url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/flet-${{ version }}.tar.gz
-  sha256: 8d3bd112c32bad3e7688055f9c40b2fb03ae33b0bf7377d7143a8613a8de98b1
-  patches:
-    - patches/0001-Do-not-pip-install-Flet-packages-into-a-conda-enviro.patch
+  - url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/flet-${{ version }}.tar.gz
+    sha256: 8d3bd112c32bad3e7688055f9c40b2fb03ae33b0bf7377d7143a8613a8de98b1
+    patches:
+      - patches/0001-Do-not-pip-install-Flet-packages-into-a-conda-enviro.patch
+  # upstream's tests are not in the sdist
+  - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: acb70589dfdc5003b9d02a43fd8643cd04b4bd446793e0cd28b5bbf59a649ac6
+    target_directory: flet-src
 
 build:
   number: 1
@@ -60,6 +64,22 @@ tests:
     files:
       recipe:
         - tests/test_no_pip_install.py
+  # Upstream's test suite. Not run: the tests of the extensions (other packages), and
+  # those that compare the icons with the Dart sources
+  - script:
+      - python -m pytest flet-src/sdk/python/packages/flet/tests -p no:cacheprovider
+        --ignore=flet-src/sdk/python/packages/flet/tests/extensions
+        -k "not dart_list and not published_name"
+    requirements:
+      run:
+        - pytest >=7.2
+        - pytest-asyncio >=1.1
+        - cryptography
+        - pillow
+        - numpy
+    files:
+      source:
+        - flet-src/sdk/python/packages/flet/tests/
 
 about:
   summary: Flet for Python - easily build interactive multi-platform apps in Python

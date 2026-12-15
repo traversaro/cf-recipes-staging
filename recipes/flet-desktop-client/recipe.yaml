@@ -70,6 +70,7 @@ requirements:
     - epoxy
     # libraries of the Flutter engine, which is copied in the package
     - icu
+    - libabseil
     - libjpeg-turbo
     - libpng
     - libwebp-base
@@ -90,12 +91,8 @@ requirements:
       - at-spi2-atk
       - at-spi2-core
       - dbus
-      - libexpat
-      - libfreetype
-      - libfreetype6
-      - libharfbuzz
+      - fontconfig
       - libxkbcommon
-      - libzlib
       - wayland
       - xorg-libx11
 

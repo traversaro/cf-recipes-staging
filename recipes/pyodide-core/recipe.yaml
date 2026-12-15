@@ -55,6 +55,10 @@ source:
     rev: 60ce9dfe9a75f7ee92956aba8a83d1a37625bc1d  # 1.0.6
     depth: 1
     target_directory: ports/bzip2/bzip2-1.0.6
+  # pytest plugin of upstream's test suite; not on conda-forge
+  - url: https://pypi.org/packages/source/p/pytest-pyodide/pytest_pyodide-0.59.0.tar.gz
+    sha256: c5fe3b11b5a885d7b4525df894381525a104dc51bf96f946c0dd1e6b1c34c02c
+    target_directory: pytest-pyodide
   # Names, versions and hashes of the packages Pyodide can load, no binaries
   - url: https://github.com/pyodide/pyodide-recipes/releases/download/${{ packages_release }}/pyodide-lock.json
     sha256: 5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010
@@ -121,6 +125,35 @@ tests:
     files:
       recipe:
         - tests/test_pyodide.mjs
+  # Upstream's test suite, in Node.js
+  - script:
+      - bash tests/test_upstream.sh
+    requirements:
+      run:
+        - nodejs 24.*
+        - python 3.14.*
+        - hatch-vcs
+        - hatchling
+        - hypothesis
+        - pexpect
+        - pip
+        - playwright-python
+        # pytest-pyodide 0.59 uses internals that changed in pytest 9.2
+        - pytest 8.*
+        - pytest-asyncio
+        - pytest-httpserver
+        - selenium
+        - tblib >=3
+    files:
+      source:
+        - conftest.py
+        - pyproject.toml
+        - src/py/
+        - src/templates/
+        - src/tests/
+        - pytest-pyodide/
+      recipe:
+        - tests/test_upstream.sh
 
 about:
   homepage: https://pyodide.org
