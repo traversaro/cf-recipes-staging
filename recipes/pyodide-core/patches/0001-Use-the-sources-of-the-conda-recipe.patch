@@ -9,7 +9,7 @@ index 6bfcf2b5..d594352d 100644
 -		&& git init \
 -		&& git fetch --depth 1 $(LIBFFIREPO) $(LIBFFI_COMMIT) \
 -		&& git checkout FETCH_HEAD \
-+		&& cp -R $(ROOT)/downloads/libffi/. . \
++		&& cp -a $(ROOT)/downloads/libffi/. . \
  		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
  		&& ./testsuite/emscripten/build.sh --wasm-bigint \
  		&& make install \
@@ -20,7 +20,7 @@ index 6bfcf2b5..d594352d 100644
 -		&& git init \
 -		&& git fetch --depth 1 $(HIWIREREPO) $(HIWIRE_COMMIT) \
 -		&& git checkout FETCH_HEAD \
-+		&& cp -R $(ROOT)/downloads/hiwire/. . \
++		&& cp -a $(ROOT)/downloads/hiwire/. . \
  		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
  		&& CC=emcc EMSCRIPTEN_DEDUPLICATE=1 EXTERN_FAIL=1 make \
  	)
@@ -29,7 +29,7 @@ index 6bfcf2b5..d594352d 100644
  	(\
  		cd $(LZMABUILD) \
 -		&& wget -q -O - $(LZMATARBALL) | tar -xz --strip-components=1 \
-+		&& cp -R $(ROOT)/downloads/lzma/. . \
++		&& cp -a $(ROOT)/downloads/lzma/. . \
  		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
  		&& . $(PYODIDE_ROOT)/pyodide_env.sh \
  		&& emconfigure ./configure \
@@ -38,7 +38,7 @@ index 6bfcf2b5..d594352d 100644
  	(\
  		cd $(ZSTDBUILD) \
 -		&& wget -q -O - $(ZSTDTARBALL) | tar -xz --strip-components=1 \
-+		&& cp -R $(ROOT)/downloads/zstd/. . \
++		&& cp -a $(ROOT)/downloads/zstd/. . \
  		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
  		&& . $(PYODIDE_ROOT)/pyodide_env.sh \
  		&& emcmake cmake build/cmake \
@@ -47,7 +47,7 @@ index 6bfcf2b5..d594352d 100644
  	(\
  		cd $(SQLITE3BUILD) \
 -		&& wget -q -O - $(SQLITE3TARBALL) | tar -xz --strip-components=1 \
-+		&& cp -R $(ROOT)/downloads/sqlite3/. . \
++		&& cp -a $(ROOT)/downloads/sqlite3/. . \
  		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
  		&& . $(PYODIDE_ROOT)/pyodide_env.sh \
  		&& emconfigure ./configure \

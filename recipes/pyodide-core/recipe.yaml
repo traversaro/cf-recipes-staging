@@ -95,9 +95,9 @@ requirements:
     - texinfo
     # wheels of micropip and packaging
     - flit-core
+    - hatch-vcs
+    - hatchling
     - pip
-    - setuptools
-    - setuptools-scm
   host:
     - emscripten ==${{ emscripten_version }}
   ignore_run_exports:

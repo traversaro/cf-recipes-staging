@@ -29,11 +29,11 @@ cp "${em}/.emscripten" flutter/prebuilts/emsdk/.emscripten
 
 # --- build --------------------------------------------------------------------
 python flutter/tools/gn --web --runtime-mode=release --no-rbe --no-goma \
-  --no-dart-version-git-info --gn-args="use_default_linux_sysroot=false"
+  --no-dart-version-git-info --gn-args="use_default_linux_sysroot=false is_minimal_linux=true"
 # fill the Emscripten cache once, not from parallel compilations
 echo 'int main(){return 0;}' > "${SRC_DIR}/t.cc"
 "${em}/em++" "${SRC_DIR}/t.cc" -o "${SRC_DIR}/t.js"
-ninja -C out/wasm_release -j"${CPU_COUNT}" flutter/web_sdk:flutter_web_sdk_archive
+ninja -k 50 -C out/wasm_release -j"${CPU_COUNT}" flutter/web_sdk:flutter_web_sdk_archive
 
 # --- install --------------------------------------------------------------------
 mkdir -p "${PREFIX}/share/flutter/bin/cache/flutter_web_sdk"

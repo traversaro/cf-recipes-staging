@@ -56,8 +56,8 @@ for f in pyodide.asm.mjs pyodide.asm.wasm pyodide.js pyodide.mjs pyodide.d.ts ff
   cp "dist/${f}" "${dest}/"
 done
 for p in micropip packaging; do
-  SETUPTOOLS_SCM_PRETEND_VERSION_FOR_MICROPIP=0.11.1 python -m pip wheel --no-deps \
-    --no-build-isolation --no-index -w wheelhouse "./wheels/${p}"
+  python -m pip wheel --no-deps --no-build-isolation \
+    --no-index -w wheelhouse "./wheels/${p}"
 done
 cp wheelhouse/*.whl "${dest}/"
 python "${RECIPE_DIR}/finish.py" dist/python_stdlib.zip lock/pyodide-lock.json "${dest}"

@@ -25,11 +25,12 @@ python "${RECIPE_DIR}/package_config.py" flutter/third_party/dart
 # --- tools and headers where the GN files expect them -----------------------
 link() { rm -rf "$2"; mkdir -p "$(dirname "$2")"; ln -sfn "$1" "$2"; }
 
-# GN ignores CFLAGS/LDFLAGS: let the compiler itself find the host environment
+# GN ignores CFLAGS/LDFLAGS: let the compiler itself find the host environment.
+# The rpath is also for impellerc, that runs during the build.
 clang="${SRC_DIR}/clang"
 mkdir -p "${clang}/bin" "${clang}/lib"
 for t in clang clang++; do
-  printf '#!/bin/sh\nexec "%s" "$@" -isystem "%s" -L"%s" -Wl,-rpath-link,"%s" -Wno-unused-command-line-argument\n' \
+  printf '#!/bin/sh\nexec "%s" "$@" -isystem "%s" -L"%s" -Wl,-rpath,"%s" -Wno-unused-command-line-argument\n' \
     "${BUILD_PREFIX}/bin/${t}" "${PREFIX}/include" "${PREFIX}/lib" "${PREFIX}/lib" > "${clang}/bin/${t}"
   chmod +x "${clang}/bin/${t}"
 done
@@ -78,7 +79,8 @@ esac
 ninja -C "${out}" -j"${CPU_COUNT}" \
   flatc_runtime_stage_types_flatbuffers flatc_runtime_stage_flatbuffers \
   flatc_shader_bundle_flatbuffers flatc_shader_archive_flatbuffers
-ninja -C "${out}" -j"${CPU_COUNT}" "${targets[@]}"
+# -k: report all the failures of a run that takes an hour
+ninja -k 50 -C "${out}" -j"${CPU_COUNT}" "${targets[@]}"
 
 # --- install in the layout of Flutter's artifact cache ------------------------
 cache="${PREFIX}/share/flutter/bin/cache"
