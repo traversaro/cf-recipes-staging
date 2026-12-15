@@ -9,7 +9,7 @@ on:
       recipes:
         description: "Which recipe groups to build"
         type: choice
-        options: [all, ggml-llama-whisper, mujoco]
+        options: [all, ggml-llama-whisper, mujoco, casadi]
         default: all
       cuda:
         description: "Also build the (slow) linux-64 CUDA 12.9 ggml variant"
@@ -34,6 +34,7 @@ jobs:
     outputs:
       ggml: ${{ steps.decide.outputs.ggml }}
       mujoco: ${{ steps.decide.outputs.mujoco }}
+      casadi: ${{ steps.decide.outputs.casadi }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,19 +47,23 @@ jobs:
           before="${{ github.event.before }}"
           head="${{ github.event.pull_request.head.sha }}"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            g=$([[ "${{ inputs.recipes }}" != "mujoco" ]] && echo true || echo false)
-            m=$([[ "${{ inputs.recipes }}" != "ggml-llama-whisper" ]] && echo true || echo false)
+            r="${{ inputs.recipes }}"
+            g=$([[ "$r" == all || "$r" == ggml-llama-whisper ]] && echo true || echo false)
+            m=$([[ "$r" == all || "$r" == mujoco ]] && echo true || echo false)
+            c=$([[ "$r" == all || "$r" == casadi ]] && echo true || echo false)
           elif [[ "${{ github.event_name }}" == "pull_request" && -n "$before" ]] && git cat-file -e "$before" 2>/dev/null; then
             files=$(git diff --name-only "$before" "$head")
             echo "$files"
             common=$(grep -E '^(\.github|scripts|ci)/' <<< "$files" || true)
             g=$([[ -n "$common" ]] || grep -qE '^recipes/(ggml|llama\.cpp|whisper\.cpp)/' <<< "$files" && echo true || echo false)
             m=$([[ -n "$common" ]] || grep -qE '^recipes/mujoco/' <<< "$files" && echo true || echo false)
+            c=$([[ -n "$common" ]] || grep -qE '^recipes/(libuno|casadi)/' <<< "$files" && echo true || echo false)
           else
-            g=true; m=true
+            g=true; m=true; c=true
           fi
           echo "ggml=$g" >> "$GITHUB_OUTPUT"
           echo "mujoco=$m" >> "$GITHUB_OUTPUT"
+          echo "casadi=$c" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
   # Standalone ggml: libggml, libggml-devel, libggml-<backend>, ggml
@@ -201,6 +206,51 @@ jobs:
         if: always()
         with:
           name: mujoco-${{ matrix.platform }}
+          path: |
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt
+
+  # ---------------------------------------------------------------------------
+  # libuno (new) and CasADi 3.8 split; casadi-uno needs the libuno of this job
+  # ---------------------------------------------------------------------------
+  casadi:
+    needs: changes
+    if: needs.changes.outputs.casadi == 'true'
+    name: libuno + casadi (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2025 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Build libuno
+        shell: bash
+        run: |
+          rattler-build build -r recipes/libuno \
+            -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Build casadi
+        # abi3: a single build (python_min), so ci/variants/staging.yaml is not used
+        shell: bash
+        run: |
+          rattler-build build -r recipes/casadi \
+            -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Check package contents
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: casadi-${{ matrix.platform }}
           path: |
             ${{ env.OUT }}/*/*.conda
             ${{ env.OUT }}/manifest.txt

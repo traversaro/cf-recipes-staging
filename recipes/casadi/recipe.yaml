@@ -1,0 +1,441 @@
+schema_version: 1
+
+# PROTOTYPE of the CasADi 3.8.x split for conda-forge/casadi-feedstock.
+# - one staging build installs everything; outputs partition the install tree
+# - libcasadi owns every file not claimed by another output (catch-all)
+# - casadi-core is the Python bindings only, abi3 (Py_LIMITED_API) and
+#   python-version independent: the feedstock builds once per platform,
+#   and every output is produced exactly once
+# - plugins with external native dependencies are separate outputs that
+#   depend on libcasadi only (no Python needed for C++ users)
+# - casadi keeps the 3.7.x solver set (python + ipopt/osqp/proxqp/mumps/fatrop)
+# - casadi-uno is new and opt-in
+
+context:
+  version: "3.8.2"
+
+recipe:
+  name: casadi-split
+  version: ${{ version }}
+
+source:
+  url: https://github.com/casadi/casadi/releases/download/${{ version }}/casadi-source-v${{ version }}.zip
+  sha256: e06ba23a96c9b2659afd5c2cd16d4f0b6f5971bf1c00386d79350525f1a38b48
+  patches:
+    # external Uno is never found on case-sensitive file systems (to upstream)
+    - patches/0001-Fix-discovery-of-an-external-Uno-on-case-sensitive-f.patch
+    # CasADi 3.8.2 targets a fork of Uno 2.7.2; build against upstream Uno 2.9 (to upstream)
+    - patches/0002-Support-the-Uno-2.9-solution-statuses.patch
+    # the imported target of an external Uno has no import library on Windows (to upstream)
+    - patches/0003-Fix-linking-an-external-Uno-on-Windows.patch
+  # 3.7.2 feedstock patches, re-evaluated against 3.8.2:
+  #   0001 qpOASES namespace rename -> upstream (casadi#2965)
+  #   0003 modernize Python find_package -> obsolete (CasadiFindPython.cmake)
+  #   0004 cross-compilation FindPython workaround -> not needed when
+  #        PYTHON_INCLUDE_DIR is passed (UNVERIFIED for cross builds)
+  #   0005 OSQP 1 backport -> upstream (casadi#4105)
+  #   0006 FindEigen3 fix -> upstream
+
+build:
+  number: 0
+  # abi3: build only in the python_min job of the conda-forge matrix
+  skip:
+    - not is_python_min
+
+outputs:
+  - staging:
+      name: casadi-build
+    build:
+      script:
+        file: build-casadi
+        env:
+          PYTHON_MIN: ${{ python_min }}
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - cmake
+        - ninja
+        - pkgconf
+        - if: win
+          then: clang
+      host:
+        - python ${{ python_min }}.*
+        - python-abi3
+        - libblas
+        - libcblas
+        - liblapack
+        - tinyxml2
+        - eigen
+        # case B of https://github.com/conda-forge/eigen-feedstock/blob/main/recipe/README.md (proxsuite)
+        - eigen-abi-devel
+        - ipopt
+        - libosqp
+        - proxsuite
+        - mumps-seq
+        - libuno
+        - if: unix
+          then:
+            - libfatrop
+            # public dependency of libfatrop
+            - libblasfeo
+
+  # ---------------------------------------------------------------------------
+  # Native core: libcasadi, headers, CMake config, casadi-cli and the plugins
+  # with no or only BLAS/LAPACK/TinyXML dependencies (qpOASES, sqpmethod,
+  # qrqp, ipqp, lapack*, csparse, sundials, tinyxml, ...).
+  # Catch-all: every staged file not claimed by another output lands here.
+  # ---------------------------------------------------------------------------
+  - package:
+      name: libcasadi
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      files:
+        include:
+          - "**"
+        exclude:
+          # Python bindings -> casadi-core
+          - "lib/python*/**"
+          - "Lib/**"
+          # plugins with external dependencies -> casadi-<plugin>
+          - "**/*casadi_nlpsol_ipopt.*"
+          - "**/casadi/interfaces/ipopt/**"
+          - "**/*casadi_conic_osqp.*"
+          - "**/casadi/interfaces/osqp/**"
+          - "**/*casadi_conic_proxqp.*"
+          - "**/casadi/interfaces/proxqp/**"
+          - "**/*casadi_linsol_mumps.*"
+          - "**/casadi/interfaces/mumps/**"
+          - "**/*casadi_nlpsol_fatrop.*"
+          - "**/*casadi_conic_fatrop.*"
+          - "**/casadi/interfaces/fatrop/**"
+          - "**/*casadi_nlpsol_uno.*"
+          - "**/casadi/interfaces/uno/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - libblas
+        - liblapack
+        - tinyxml2
+      run_exports:
+        # upstream's SOVERSION is still "3.7" in 3.8.2; keep the 3.7.x major.minor pin policy
+        - ${{ pin_subpackage('libcasadi', upper_bound='x.x') }}
+    tests:
+      - package_contents:
+          lib:
+            - casadi
+          include:
+            - casadi/casadi.hpp
+          bin:
+            - casadi-cli
+      - requirements:
+          run:
+            - cmake-package-check
+            - ${{ compiler('c') }}
+            - ${{ compiler('cxx') }}
+        script:
+          - cmake-package-check casadi --targets casadi::casadi
+
+  # ---------------------------------------------------------------------------
+  # Python bindings, abi3: one build serves every CPython >= python_min
+  # ---------------------------------------------------------------------------
+  - package:
+      name: casadi-core
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      python:
+        version_independent: true
+      files:
+        - "lib/python*/site-packages/**"
+        - "Lib/site-packages/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - python ${{ python_min }}.*
+        - python-abi3
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+      run:
+        - python
+        - numpy
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - python:
+          imports:
+            - casadi
+            # casadi.tools.structure3 (regression test of casadi-feedstock#136) was
+            # removed upstream in 3.8 and merged into casadi.tools.structure
+            - casadi.tools.structure
+          pip_check: true
+          python_version:
+            - ${{ python_min }}.*
+            - "3.14.*"
+      - files:
+          recipe:
+            - test_plugins.py
+        script:
+          - python test_plugins.py core
+
+  # ---------------------------------------------------------------------------
+  # Plugins with external native dependencies (C++ users need no Python)
+  # ---------------------------------------------------------------------------
+  - package:
+      name: casadi-ipopt
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      files:
+        - "**/*casadi_nlpsol_ipopt.*"
+        - "**/casadi/interfaces/ipopt/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        - ipopt
+      run:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - files:
+          recipe:
+            - test_plugins.py
+            - ipopt_nl.py
+        requirements:
+          run:
+            - ${{ pin_subpackage('casadi-core', exact=True) }}
+        script:
+          - python test_plugins.py ipopt
+          - python ipopt_nl.py
+          # Regression test for https://github.com/conda-forge/casadi-feedstock/issues/93
+          - if: linux
+            then:
+              - OMP_CANCELLATION=true OMP_PROC_BIND=true python ipopt_nl.py spral
+
+  - package:
+      name: casadi-osqp
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      files:
+        - "**/*casadi_conic_osqp.*"
+        - "**/casadi/interfaces/osqp/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        - libosqp
+      run:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - files:
+          recipe:
+            - test_plugins.py
+        requirements:
+          run:
+            - ${{ pin_subpackage('casadi-core', exact=True) }}
+        script:
+          - python test_plugins.py osqp
+
+  - package:
+      name: casadi-proxqp
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      files:
+        - "**/*casadi_conic_proxqp.*"
+        - "**/casadi/interfaces/proxqp/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        - proxsuite
+        - eigen
+        # only this output passes Eigen types across a library boundary
+        - eigen-abi-devel
+      run:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - files:
+          recipe:
+            - test_plugins.py
+        requirements:
+          run:
+            - ${{ pin_subpackage('casadi-core', exact=True) }}
+        script:
+          - python test_plugins.py proxqp
+
+  - package:
+      name: casadi-mumps
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      files:
+        - "**/*casadi_linsol_mumps.*"
+        - "**/casadi/interfaces/mumps/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        # direct dependency, see https://github.com/conda-forge/casadi-feedstock/pull/143#issuecomment-4187291801
+        - mumps-seq
+      run:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - files:
+          recipe:
+            - test_plugins.py
+        requirements:
+          run:
+            - ${{ pin_subpackage('casadi-core', exact=True) }}
+        script:
+          - python test_plugins.py mumps
+
+  - package:
+      name: casadi-fatrop
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      skip:
+        - win
+      files:
+        - "**/*casadi_nlpsol_fatrop.*"
+        - "**/*casadi_conic_fatrop.*"
+        - "**/casadi/interfaces/fatrop/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        - libfatrop
+        - libblasfeo
+      run:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - files:
+          recipe:
+            - test_plugins.py
+        requirements:
+          run:
+            - ${{ pin_subpackage('casadi-core', exact=True) }}
+        script:
+          - python test_plugins.py fatrop
+
+  - package:
+      name: casadi-uno
+    inherit:
+      from: casadi-build
+      run_exports: false
+    build:
+      files:
+        - "**/*casadi_nlpsol_uno.*"
+        - "**/casadi/interfaces/uno/**"
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        # native Uno only; the unopy Python bindings are not needed
+        - libuno
+      run:
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+    tests:
+      - files:
+          recipe:
+            - test_plugins.py
+        requirements:
+          run:
+            - ${{ pin_subpackage('casadi-core', exact=True) }}
+        script:
+          - python test_plugins.py uno
+
+  # ---------------------------------------------------------------------------
+  # Compatibility aggregate: same content as the 3.7.x `casadi` package.
+  # New integrations (Uno) are opt-in.
+  # ---------------------------------------------------------------------------
+  - package:
+      name: casadi
+    requirements:
+      run:
+        - ${{ pin_subpackage('casadi-core', exact=True) }}
+        - ${{ pin_subpackage('libcasadi', exact=True) }}
+        - ${{ pin_subpackage('casadi-ipopt', exact=True) }}
+        - ${{ pin_subpackage('casadi-osqp', exact=True) }}
+        - ${{ pin_subpackage('casadi-proxqp', exact=True) }}
+        - ${{ pin_subpackage('casadi-mumps', exact=True) }}
+        - if: unix
+          then:
+            - ${{ pin_subpackage('casadi-fatrop', exact=True) }}
+      run_exports:
+        # Downstreams that build against `casadi` only link libcasadi:
+        # constrain the native core, not Python or the solver plugins.
+        - ${{ pin_subpackage('libcasadi', upper_bound='x.x') }}
+    tests:
+      - python:
+          imports:
+            - casadi
+            - casadi.tools.structure
+          pip_check: true
+          python_version:
+            - ${{ python_min }}.*
+            - "3.14.*"
+      - files:
+          recipe:
+            - test_plugins.py
+            - ipopt_nl.py
+        script:
+          - python test_plugins.py casadi
+          - python ipopt_nl.py
+          - if: linux
+            then:
+              - OMP_CANCELLATION=true OMP_PROC_BIND=true python ipopt_nl.py spral
+      - requirements:
+          run:
+            - cmake-package-check
+            - ${{ compiler('c') }}
+            - ${{ compiler('cxx') }}
+        script:
+          - cmake-package-check casadi --targets casadi::casadi
+
+about:
+  homepage: https://casadi.org
+  repository: https://github.com/casadi/casadi
+  license: LGPL-3.0-or-later
+  license_file: LICENSE.txt
+  summary: CasADi is a symbolic framework for numeric optimization
+
+extra:
+  recipe-maintainers:
+    - agriyakhetarpal
+    - traversaro
+    - pstjohn
+    - pariterre
