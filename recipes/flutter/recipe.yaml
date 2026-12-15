@@ -25,6 +25,10 @@ source:
 build:
   number: 0
   noarch: generic
+  prefix_detection:
+    # Dart kernel file, with the source paths in it: replacing them corrupts it
+    ignore:
+      - share/flutter/bin/cache/flutter_tools.snapshot
   script:
     file: build.sh
     env:

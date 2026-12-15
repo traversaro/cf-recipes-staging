@@ -22,12 +22,10 @@ message: the command never downloads binaries.
 
 * **Engine**: the patches of the Debian package `flutter-engine` 3.47.9+ds1-3 (Emfox
   Zhou), that build it with the system libraries, with `/usr` replaced by the conda
-  prefix. GTK, ICU, HarfBuzz, FreeType, libpng, libjpeg-turbo, libwebp, zlib, glslang,
-  SPIRV-Tools and FlatBuffers come from conda-forge. Skia, the Dart VM, BoringSSL,
-  Abseil, SPIRV-Cross and a few small ones are the revisions pinned by Flutter's `DEPS`,
-  fetched as pinned `git:` sources (`gen_sources.py` writes the list).
-  One change to the patches: Debian's hard-code the revisions of 3.47.5, ours those
-  of 3.47.9.
+  prefix, and one more (0021) for the libraries that Debian keeps but conda-forge has.
+  The rest are the revisions pinned by Flutter's `DEPS`, fetched as pinned `git:`
+  sources (`gen_sources.py` writes the list). One change to the patches: Debian's
+  hard-code the revisions of 3.47.5, ours those of 3.47.9.
 * **Web engine**: five of those patches. The third-party libraries are the bundled ones.
 * **`flutter`**: own launcher, that needs no git checkout and works with a read-only
   installation; a small patch replaces the downloads with a check of the conda
@@ -39,6 +37,29 @@ message: the command never downloads binaries.
   each, for differences between the LLVM releases and the snapshots Emscripten uses.
 * **Pyodide**: upstream's Makefile, with the sources in the recipe instead of
   downloaded and the conda-forge Emscripten, plus Pyodide's own patches to it.
+
+## Vendored components of the Linux engine
+
+From conda-forge: GTK, ICU, HarfBuzz, FreeType, Fontconfig, libpng, libjpeg-turbo,
+libwebp, zlib, expat, glslang, SPIRV-Tools, SPIRV-Headers, Vulkan headers and loader,
+FlatBuffers, RapidJSON, Abseil, shaderc, inja, nlohmann_json, VulkanMemoryAllocator.
+
+Still compiled in:
+
+| Component | Why |
+|---|---|
+| Skia | Flutter pins a commit of milestone 152; conda-forge's `libskia` is 143. Skia has no stable API or ABI between milestones. `libskia` also has no `skparagraph`/`skunicode`, and no Ganesh GL/Vulkan entry points; the engine uses them, and some headers of `src/`. It would take a Skia package made for Flutter and updated with it |
+| Dart VM | part of the engine: runtime and `gen_snapshot` must match it exactly. `dart-sdk` ships no library |
+| BoringSSL | `dart:io` uses its API, which OpenSSL does not have completely; no conda-forge package, and no stable ABI |
+| SPIRV-Cross | only in `impellerc` (build tool). conda-forge's library exports the C API, the engine needs the C++ one: solvable in that feedstock, with the static libraries |
+| libtess2, wuffs | small, no conda-forge package |
+| Perfetto, googletest | headers only |
+
+Debian keeps Skia, the Dart VM and BoringSSL too, for the same reason: no compatible
+ABI, and the engine includes their internals.
+
+In `flutter-web-sdk` everything is compiled in: conda-forge has no WebAssembly builds of
+these libraries (emscripten-forge has some).
 
 ## Checks
 

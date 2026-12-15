@@ -17,18 +17,18 @@ flutter/third_party/dart/third_party/pkg/test
 flutter/third_party/dart/third_party/pkg/tools
 flutter/third_party/googletest
 flutter/third_party/gtest-parallel
-flutter/third_party/inja
-flutter/third_party/json
 flutter/third_party/libtess2
-flutter/third_party/shaderc
 flutter/third_party/skia
 flutter/third_party/vulkan-deps
-flutter/third_party/vulkan_memory_allocator
 flutter/third_party/wuffs
-third_party/abseil-cpp
 """.split()
 # Everything is compiled to WASM with the bundled copies, there is no system library
 WEB = """
+flutter/third_party/inja
+flutter/third_party/json
+flutter/third_party/shaderc
+flutter/third_party/vulkan_memory_allocator
+third_party/abseil-cpp
 flutter/third_party/brotli
 flutter/third_party/flatbuffers
 flutter/third_party/freetype2
