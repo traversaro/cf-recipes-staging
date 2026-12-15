@@ -109,5 +109,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: conda-flutter
-          path: ${{ env.OUT }}/noarch/*.conda
+          path: ${{ env.OUT }}/*/flutter-3*.conda
           if-no-files-found: error

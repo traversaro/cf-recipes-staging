@@ -12,11 +12,11 @@ Index: flutter-engine-3.47.5/flutter/tools/gn
    return sdks_gn_args
  
  
-+# DEPS at the engine revision debian/README.source names.
-+DEBIAN_ENGINE_REVISION = 'af7e796e161ae0bb1ff0758c71a7105418bd9ded'
-+DEBIAN_SKIA_REVISION = '8df24be66531469e576a806749a0202ae26b8d08'
-+DEBIAN_DART_REVISION = 'b530c21f7de367b94fb04787bfed9d8e989d75e8'
-+DEBIAN_CONTENT_HASH = '0' * 40
++# bin/cache/flutter.version.json of the release, and DEPS.
++CONDA_ENGINE_REVISION = '89c39edfdfae2949f6806e4a315c0c08522238b7'
++CONDA_SKIA_REVISION = '8df24be66531469e576a806749a0202ae26b8d08'
++CONDA_DART_REVISION = '416e33b0ffaef062a60ec966bb8c82ed2b83f128'
++CONDA_CONTENT_HASH = '9e025265bef30b838c0c1b68cad19decf97048f2'
 +
 +
  def get_repository_version(repository):
@@ -35,10 +35,10 @@ Index: flutter-engine-3.47.5/flutter/tools/gn
 -  revision_args['dart_version'] = get_repository_version(get_dart_path())
 +  # No git metadata and no bin/ to hash, and the revisions only name
 +  # sources in artifact URLs.
-+  revision_args['engine_version'] = DEBIAN_ENGINE_REVISION
-+  revision_args['content_hash'] = DEBIAN_CONTENT_HASH
-+  revision_args['skia_version'] = DEBIAN_SKIA_REVISION
-+  revision_args['dart_version'] = DEBIAN_DART_REVISION
++  revision_args['engine_version'] = CONDA_ENGINE_REVISION
++  revision_args['content_hash'] = CONDA_CONTENT_HASH
++  revision_args['skia_version'] = CONDA_SKIA_REVISION
++  revision_args['dart_version'] = CONDA_DART_REVISION
  
    return revision_args
  

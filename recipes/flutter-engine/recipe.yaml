@@ -45,7 +45,7 @@ source:
     rev: 88bd6112575a80d004e551c98cf956f88ff4d445
     depth: 1
     target_directory: engine/src/flutter/third_party/inja
-  - git: https://flutter.googlesource.com/third_party/json.git
+  - git: https://github.com/nlohmann/json.git
     rev: 17d9eacd248f58b73f4d1be518ef649fe2295642
     depth: 1
     target_directory: engine/src/flutter/third_party/json

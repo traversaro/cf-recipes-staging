@@ -49,6 +49,12 @@ flutter/third_party/zlib
 
 root, kind = sys.argv[1:]
 
+# rattler-build needs remotes with a HEAD branch, these mirrors have none
+UPSTREAM = {
+    "https://flutter.googlesource.com/third_party/json.git": "https://github.com/nlohmann/json.git",
+    "https://flutter.googlesource.com/third_party/glfw": "https://github.com/glfw/glfw.git",
+}
+
 
 def load(text):
     ns = {"Str": str}
@@ -61,7 +67,7 @@ deps = load(open(f"{root}/DEPS").read())["deps"]
 for path in sorted(COMMON + (WEB if kind == "web" else []), key=lambda p: (p.count("/"), p)):
     d = deps["engine/src/" + path]
     url, rev = (d if isinstance(d, str) else d["url"]).split("@")
-    print(f"  - git: {url}\n    rev: {rev}\n    depth: 1\n    target_directory: engine/src/{path}")
+    print(f"  - git: {UPSTREAM.get(url, url)}\n    rev: {rev}\n    depth: 1\n    target_directory: engine/src/{path}")
     if path.endswith("vulkan-deps"):
         # vulkan-deps has a DEPS of its own
         subprocess.run(["rm", "-rf", "/tmp/vkd"], check=True)
