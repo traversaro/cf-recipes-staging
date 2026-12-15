@@ -10,6 +10,10 @@ before being proposed to `conda-forge/staged-recipes` or to the feedstocks.
 | [`recipes/llama.cpp`](recipes/llama.cpp) | 1.1.1 | llama.cpp-feedstock #153 | builds + tests (tiny inference, solver/upgrade tests) on the 4 platforms |
 | [`recipes/whisper.cpp`](recipes/whisper.cpp) | 1.9.6 | whisper.cpp-feedstock #20 | builds + real transcription test on the 4 platforms, on the external ggml and libllama |
 | [`recipes/mujoco`](recipes/mujoco) | 4.1.0 | mujoco-feedstock (supersedes #145/#147/#148) | core, USD and Studio/Filament outputs (web viewer WASM client not packaged yet) |
+| [`recipes/flet-web`](recipes/flet-web) | 1.1.4 | staged-recipes (supersedes #31791) | web client built from source; tested on the 4 platforms, see [docs/flet.md](docs/flet.md) |
+| [`recipes/flet`](recipes/flet) | 1.1.4 | flet-feedstock | no `pip install` at run time |
+| [`recipes/flet-desktop`](recipes/flet-desktop) | 1.1.4 | staged-recipes | launcher |
+| [`recipes/flet-desktop-client`](recipes/flet-desktop-client) | 1.1.4 | experimental | Linux client built from source, linux-64 only |
 
 ## CI
 
