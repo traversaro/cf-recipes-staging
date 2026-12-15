@@ -132,6 +132,9 @@ requirements:
     - clangxx_linux-64 23.*
     - lld 23.*
     - llvm-tools 23.*
+    - libgl-devel
+    - xorg-libx11
+    - xorg-xorgproto
     - ${{ stdlib('c') }}
     - dart-sdk ==${{ dart_version }}
     - esbuild
@@ -139,7 +142,7 @@ requirements:
     - gn
     - ninja
     - patch
-    - python
+    - python >=3.11
   host:
     # with its own (older) LLVM: in another environment than clang 23
     - emscripten ==${{ emscripten_version }}

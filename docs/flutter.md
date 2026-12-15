@@ -58,7 +58,6 @@ RESULTS
 
 * Android, iOS, macOS and Windows targets, and the `flutter` command outside Linux.
 * `flutter run -d chrome` and hot reload were not tested, nor was DevTools.
-* Emscripten is built for each Python version; it could be one noarch package.
 
 ## Before proposing to conda-forge
 

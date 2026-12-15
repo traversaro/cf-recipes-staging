@@ -1,6 +1,7 @@
 # Packaging flet (and its `web` extra) for conda-forge
 
-Study and prototype for flet 1.1.4 (December 2026). CI: `.github/workflows/flet.yml`.
+Study and prototype for flet 1.1.4 (December 2026). CI: `.github/workflows/flutter.yml`.
+Flutter, its engine and Pyodide are compiled from source too: see [flutter.md](flutter.md).
 
 ## Starting point
 
@@ -24,8 +25,9 @@ Three findings shape the design:
    HTTP 500 (reproduced with 1.1.4).
 3. **conda-forge has no Flutter SDK** (only `dart-sdk`), and its
    [guidelines](https://conda-forge.org/docs/maintainer/guidelines/#compiled-objects)
-   ask for compiled objects to be built from source in CI, with explicit
-   approval for exceptions.
+   ask for compiled objects to be built from source in CI. Google only distributes
+   binaries, but some Linux distributions build Flutter from source, Debian among
+   them: `recipes/flutter*` does the same with its patches.
 
 ## `flet-web`: options
 
@@ -33,40 +35,30 @@ Three findings shape the design:
 |---|---|
 | A. sdist (#31791) | broken, see above |
 | B. repackage the wheel | works; ~89 MB of compiled JS/WASM built elsewhere, incl. a Pyodide runtime and a Windows `python.exe`; needs an exception |
-| **C. build the client with the Flutter SDK (chosen)** | works; 5 min in CI, tests included; only the Flutter engine files stay prebuilt |
+| C. build the client with Google's Flutter SDK | works; the Flutter engine files stay prebuilt (first version of this study) |
+| **D. the same, with Flutter built from source (chosen)** | works; no prebuilt WebAssembly left |
 
-### What option C does
+### What option D does
 
 * Sources: the PyPI sdist (Python part, with the released version and `flet ==`
-  pin already stamped in), the GitHub tag (Dart sources, LICENSE) and the Flutter
-  SDK archive, used only as a build tool (1.6 GB download, 2.5 GB unpacked).
+  pin already stamped in) and the GitHub tag (Dart sources, LICENSE). `flutter`,
+  `flutter-web-sdk` and `pyodide-core` are build dependencies.
 * `flutter pub get --enforce-lockfile` downloads the Dart dependencies during the
   build: packages are checked against the sha256 in `pubspec.lock`; git
   dependencies (flet-dev forks) are locked by commit.
 * Then the same steps as upstream's CI: `flutter build web --wasm` and the font
   post-processing of `flet_cli.utils.web_fonts`.
-* **Check against the PyPI wheel** (`compare_with_wheel.py`, run in CI): 89 of the
-  91 common files are bit-identical, including `main.dart.wasm`. `main.dart.js`
-  has the same size with declarations in another order; `flutter_bootstrap.js`
-  differs in the order of a hash list and a service worker version number.
-* `noarch: python`, 17 MB (wheel: 30 MB).
+WHEELCHECK
+WHEELSIZE
 * Licences: the Flutter build collects the notices of every Dart package and of the
   engine; they are shipped as `THIRD_PARTY_NOTICES`. Some Dart packages are MPL-2.0.
 
-### Still prebuilt: needs approval
+### Pyodide
 
-`web/canvaskit/` (CanvasKit, skwasm, wimp: Skia compiled to WASM) is copied from
-the Flutter SDK (37 MB unpacked), as in every Flutter web app. Building it means
-building the Flutter engine. This needs an exception from conda-forge/core; the
-closest precedent is `dart-sdk`, a binary repackaging.
-
-### Pyodide is left out
-
-The wheel also bundles Pyodide (23 MB). The server mode (`flet run --web`,
-`ft.run(view=WEB_BROWSER)`, ASGI) never uses it. `flet publish` deletes it (CDN
-mode) or, with `--no-cdn`, calls `ensure_pyodide()`, which downloads the version
-matching the app's Python when it is not there. Both modes are tested in CI. Only
-effect: `flet publish --no-cdn` needs the network the first time.
+`flet publish --no-cdn` copies Pyodide from `flet_web/web/pyodide` if it is the version
+for the Python of the app; otherwise flet-cli downloads it. The package has the copy
+built by `recipes/pyodide-core`, without the launchers for Windows (`python.exe`,
+`python.bat`). The server mode (`flet run --web`, ASGI) never uses Pyodide.
 
 ### Dependencies
 
@@ -93,16 +85,16 @@ Pure Python launcher. It downloads the native client from the flet GitHub releas
 to `~/.flet/client` on first use (same as PyPI). On Linux that client needs the
 system GTK 3 and `libEGL`.
 
-### `flet-desktop-client` (experimental, linux-64)
+### `flet-desktop-client` (experimental, Linux)
 
 The same client built from source against conda-forge `gtk3`, `libsecret`, ...
 `flet-desktop` is patched to use it when installed, so nothing is downloaded.
 
 * "Light" flavor, the upstream default on Linux: no flet-audio/video/rive.
-* Still prebuilt: the Flutter engine, `libflutter_linux_gtk.so`.
+* The Flutter engine in it, `libflutter_linux_gtk.so`, is the one of
+  `recipes/flutter-engine`.
 * `libdartjni.so` is removed: it needs `libjvm.so` and is for Android.
-* Not done: linux-aarch64 (Flutter publishes no arm64 Linux SDK archive, so the SDK
-  must be assembled from git), macOS (needs Xcode), Windows (needs Visual Studio).
+* Not done: macOS (needs Xcode), Windows (needs Visual Studio).
 
 ## What was verified
 
@@ -113,7 +105,7 @@ The same client built from source against conda-forge `gtk3`, `libsecret`, ...
 | headless Firefox, no CDN: render, click reaches Python | ✓ | no Firefox package | ✓ | ✓ |
 | `flet publish`, with and without CDN | ✓ | ✓ | ✓ | ✓ |
 | native window, downloaded client | ✓ | ✓ | ✓ | ✓ |
-| native window, client built from source | ✓ | – | – | – |
+| native window, client built from source | ✓ | ✓ | – | – |
 
 All packages but `flet-desktop-client` are noarch and built once on linux-64. osx-64
 is not tested. `flet build` (mobile/desktop bundles) is not tested: it installs its
@@ -121,19 +113,18 @@ own Flutter SDK.
 
 ## Maintenance
 
-* A release that changes Flutter (`.fvmrc`; e.g. 1.1.0) needs `flutter_version` and
-  its sha256 updated by hand: the autotick bot will not know. `build.sh` stops with a
-  clear message if they do not match.
+* A release that changes Flutter (`.fvmrc`; e.g. 1.1.0) needs that Flutter version
+  packaged first, so flet releases wait for it. `build.sh` stops with a clear message
+  if they do not match.
 * `flet`, `flet-cli`, `flet-platform-assets`, `flet-web` and `flet-desktop` are exact-pinned
   to each other, so they must be released together.
-* Disk: roughly 7-8 GB (estimate) for the SDK archive, its unpacked cache and the work copy.
 
 ## Proposed path
 
-1. staged-recipes: `flet-web` (replaces #31791) and `flet-desktop`, after asking
+1. Flutter and Pyodide, see [flutter.md](flutter.md).
+2. staged-recipes: `flet-web` (replaces #31791) and `flet-desktop`, after asking
    `thewchan` (`flet`/`flet-cli` maintainer, author of #31791), who is listed as
    maintainer in the prototypes without having been asked yet.
-2. Ask conda-forge/core about the prebuilt CanvasKit/skwasm files.
 3. Then flet-feedstock: patch, `run_constraints`.
 4. Upstream: the conda check in `flet/utils/pip.py`; LICENSE files in the sdists.
 5. Optional: `flet-desktop-client`; the 21 extension packages (`flet-charts`, `flet-map`,
@@ -142,8 +133,8 @@ own Flutter SDK.
 
 ## Open decisions
 
-1. Accept the engine files as an exception (option C), or repackage the wheel (B).
-2. Leave Pyodide out, or bundle it like the wheel.
-3. Separate feedstocks (prototype), or one multi-output `flet` feedstock that avoids the
+1. Package Flutter from source first (option D), which means maintaining a Flutter
+   engine on conda-forge, or ask for an exception for Google's files (option C).
+2. Separate feedstocks (prototype), or one multi-output `flet` feedstock that avoids the
    window where the versions do not match.
-4. Whether to pursue `flet-desktop-client` beyond linux-64.
+3. Whether to pursue `flet-desktop-client`.

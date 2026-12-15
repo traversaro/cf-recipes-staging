@@ -128,7 +128,8 @@ requirements:
     - ninja
     - patch
     - pkg-config
-    - python
+    # with a version: a bare `python` means one build per Python version
+    - python >=3.11
     - git
   host:
     - gtk3
@@ -165,6 +166,20 @@ requirements:
     - wayland
     - xorg-libx11
     - xorg-xorgproto
+  ignore_run_exports:
+    # only their headers or .pc files are used
+    by_name:
+      - at-spi2-atk
+      - at-spi2-core
+      - dbus
+      - flatbuffers
+      - fontconfig
+      - gdk-pixbuf
+      - libflatbuffers
+      - libgl
+      - libxkbcommon
+      - wayland
+      - xorg-libx11
   run:
     # dlopen()ed by epoxy; the GL drivers come from the system
     - libegl

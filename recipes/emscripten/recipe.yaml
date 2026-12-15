@@ -30,10 +30,10 @@ build:
 requirements:
   build:
     - git
-    - nodejs
-    - python
+    - nodejs >=20
+    - python >=3.11
   host:
-    - python
+    - python >=3.11
     - binaryen ${{ emscripten_binaryen }}.*
     - clang ${{ emscripten_llvm }}.*
     - clangxx ${{ emscripten_llvm }}.*

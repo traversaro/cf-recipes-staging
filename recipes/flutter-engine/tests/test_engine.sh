@@ -31,7 +31,8 @@ GLSL
   "${PREFIX}/bin/dartaotruntime" "${dir}/frontend_server_aot.dart.snapshot" \
     --sdk-root "${cache}/artifacts/engine/common/flutter_patched_sdk/" --target=flutter \
     --output-dill t.dill t.dart
-  timeout 120 "${dir}/flutter_tester" --non-interactive --run-forever=false \
+  # the tester waits for more commands after the program
+  timeout 30 "${dir}/flutter_tester" --non-interactive --run-forever=false \
     --disable-vm-service --enable-software-rendering \
     --icu-data-file-path="${dir}/icudtl.dat" t.dill 2>&1 | tee out.txt || true
   grep -F "ui 4.0" out.txt
