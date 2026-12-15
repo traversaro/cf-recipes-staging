@@ -9,6 +9,7 @@ on:
       - "recipes/flutter*/**"
       - "recipes/emscripten/**"
       - "recipes/binaryen/**"
+      - "recipes/pyodide-core/**"
       - ".github/workflows/flutter.yml"
       - ".github/actions/**"
       - "scripts/**"
@@ -141,5 +142,41 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: conda-web-sdk
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  pyodide:
+    needs: emscripten
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: pyodide-${{ hashFiles('recipes/pyodide-core/**', 'recipes/emscripten/**', 'recipes/binaryen/**') }}
+      - uses: actions/download-artifact@v8
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          name: conda-emscripten-5.0.3
+          path: local-channel
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs local-channel
+          rattler-build build -r recipes/pyodide-core -m ci/pinning/conda_build_config.yaml \
+            -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - name: Load binary packages of the Pyodide project
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          pixi exec -c "file://$OUT" -c conda-forge --spec pyodide-core --spec "nodejs=24" -- bash -c \
+            'node recipes/pyodide-core/tests/test_pyodide.mjs "$CONDA_PREFIX/share/pyodide" --network'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-pyodide
           path: ${{ env.OUT }}/*/*.conda
           if-no-files-found: error
