@@ -54,9 +54,10 @@ assert b"flet.noCdn=true" in body, body[:2000]
 
 for path, want_type, magic in [
     ("main.dart.wasm", "application/wasm", b"\0asm"),
-    ("main.dart.mjs", "text/javascript", None),
-    ("main.dart.js", "text/javascript", None),
-    ("flutter_bootstrap.js", "text/javascript", None),
+    # text/javascript, or application/javascript from the Windows registry
+    ("main.dart.mjs", "javascript", None),
+    ("main.dart.js", "javascript", None),
+    ("flutter_bootstrap.js", "javascript", None),
     ("canvaskit/canvaskit.wasm", "application/wasm", b"\0asm"),
     ("canvaskit/chromium/canvaskit.wasm", "application/wasm", b"\0asm"),
     ("canvaskit/skwasm.wasm", "application/wasm", b"\0asm"),

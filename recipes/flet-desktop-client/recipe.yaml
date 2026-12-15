@@ -1,0 +1,125 @@
+schema_version: 1
+
+# EXPERIMENTAL, linux-64 only: native client built from source against the
+# conda-forge GTK stack, used by flet-desktop instead of the prebuilt client it
+# otherwise downloads. This is upstream's "light" flavor (the Linux default): no
+# flet-audio, flet-video and flet-rive. See the README.
+
+context:
+  version: "1.1.4"
+  flutter_version: "3.47.9"
+
+package:
+  name: flet-desktop-client
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: acb70589dfdc5003b9d02a43fd8643cd04b4bd446793e0cd28b5bbf59a649ac6
+    target_directory: flet-src
+  - url: https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${{ flutter_version }}-stable.tar.xz
+    sha256: 25ed8c3c29d51a7353f2a944310b478af8214920639524b19c50a19e6c044c5a
+    target_directory: flutter
+
+build:
+  number: 0
+  skip: not (linux and x86_64)
+  script: build.sh
+  dynamic_linking:
+    # libapp.so is a Dart AOT snapshot, not a regular library: do not touch it
+    binary_relocation:
+      - lib/flet-desktop-client/flet
+      - lib/flet-desktop-client/lib/libflutter_linux_gtk.so
+      - lib/flet-desktop-client/lib/*_plugin.so
+    rpaths:
+      - lib/
+      - lib/flet-desktop-client/lib/
+
+requirements:
+  build:
+    # flutter always calls `clang` and `clang++`
+    - clang
+    - clangxx
+    - clangxx_linux-64
+    - ${{ stdlib('c') }}
+    - lld
+    - llvm-tools
+    - cmake
+    - ninja
+    - pkg-config
+    # to relocate the prebuilt libflutter_linux_gtk.so
+    - patchelf
+    - bash
+    - git
+    - unzip
+    - which
+  host:
+    - gtk3
+    - atk-1.0
+    - glib
+    - libsecret
+    # the `jni` Dart package compiles a JNI helper even if it is not used on Linux
+    - openjdk
+    # needed by `pkg-config --cflags gtk+-3.0`
+    - expat
+    - zlib
+    - xorg-xorgproto
+    - xorg-libx11
+    - fontconfig
+    - freetype
+    - cairo
+    - pango
+    - gdk-pixbuf
+    - harfbuzz
+    - epoxy
+    - at-spi2-atk
+    - at-spi2-core
+    - dbus
+    - wayland
+    - libxkbcommon
+  run:
+    # opened with dlopen() by epoxy; the GL drivers come from the system
+    - libegl
+    - libgles
+  ignore_run_exports:
+    from_package:
+      - openjdk
+    # only their headers/.pc files are used, through gtk3
+    by_name:
+      - at-spi2-atk
+      - at-spi2-core
+      - dbus
+      - libexpat
+      - libfreetype
+      - libfreetype6
+      - libharfbuzz
+      - libxkbcommon
+      - libzlib
+      - wayland
+      - xorg-libx11
+
+tests:
+  - package_contents:
+      files:
+        - lib/flet-desktop-client/flet
+        - lib/flet-desktop-client/lib/libapp.so
+        - lib/flet-desktop-client/lib/libflutter_linux_gtk.so
+        - lib/flet-desktop-client/data/icudtl.dat
+  - script:
+      # every library resolves, and only inside the environment or glibc
+      - for f in $PREFIX/lib/flet-desktop-client/flet $PREFIX/lib/flet-desktop-client/lib/*.so; do ldd "$f" | tee ldd.txt; if grep "not found" ldd.txt; then exit 1; fi; done
+
+about:
+  homepage: https://flet.dev
+  summary: Flet desktop client in Flutter (native client, built from source)
+  license: Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND MPL-2.0 AND Zlib
+  license_file:
+    - flet-src/LICENSE
+    - THIRD_PARTY_NOTICES
+  repository: https://github.com/flet-dev/flet
+  documentation: https://flet.dev/docs/
+
+extra:
+  recipe-maintainers:
+    - thewchan
+    - traversaro

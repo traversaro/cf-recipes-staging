@@ -34,3 +34,6 @@ def main(page: ft.Page):
 
 
 ft.run(main)
+# ft.run() returns normally when the client dies, e.g. for a missing library
+print("ERROR: the client exited before connecting", flush=True)
+os._exit(1)

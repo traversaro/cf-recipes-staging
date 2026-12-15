@@ -10,6 +10,9 @@ package:
 source:
   url: https://pypi.org/packages/source/f/flet-desktop/flet_desktop-${{ version }}.tar.gz
   sha256: 913238e1c726b7bf956f4477c8ac4f9da8f2226232811c600a8f5bb76bbb9b1f
+  patches:
+    # Linux: prefer the client of the (experimental) flet-desktop-client package
+    - patches/0001-Linux-use-the-client-of-the-flet-desktop-client-cond.patch
 
 build:
   number: 0
