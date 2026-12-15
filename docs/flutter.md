@@ -52,8 +52,9 @@ Still compiled in:
 | Dart VM | part of the engine: runtime and `gen_snapshot` must match it exactly. `dart-sdk` ships no library |
 | BoringSSL | `dart:io` uses its API, which OpenSSL does not have completely; no conda-forge package, and no stable ABI |
 | SPIRV-Cross | only in `impellerc` (build tool). conda-forge's library exports the C API, the engine needs the C++ one: solvable in that feedstock, with the static libraries |
-| libtess2, wuffs | small, no conda-forge package |
-| Perfetto, googletest | headers only |
+| Perfetto | tracing in the Dart VM; no conda-forge package |
+| wuffs, libtess2 | small (image decoding in Skia; tessellation tool); no conda-forge package |
+| googletest | headers only |
 
 Debian keeps Skia, the Dart VM and BoringSSL too, for the same reason: no compatible
 ABI, and the engine includes their internals.
