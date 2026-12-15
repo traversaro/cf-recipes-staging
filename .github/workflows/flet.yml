@@ -1,0 +1,134 @@
+name: flet
+
+# Separate from build.yml: Python/Flutter only, no link with the other groups.
+on:
+  push:
+    branches: [flet, "flet-*"]
+    paths:
+      - "recipes/flet*/**"
+      - ".github/workflows/flet.yml"
+      - ".github/actions/**"
+      - "scripts/check_outputs.py"
+      - "scripts/prepare_pinning.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLET_VERSION: "1.1.4"
+
+jobs:
+  # All packages are noarch: built once, like on conda-forge
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hash of the source archive
+        run: curl -fsSL "https://github.com/flet-dev/flet/archive/refs/tags/v${FLET_VERSION}.tar.gz" | sha256sum
+      - uses: ./.github/actions/setup
+      - name: Build flet, flet-desktop
+        run: |
+          for r in flet flet-desktop; do
+            rattler-build build -r recipes/$r -m ci/pinning/conda_build_config.yaml \
+              -c conda-forge --output-dir "$OUT"
+          done
+      - name: Build flet-web (web client from source)
+        run: |
+          rattler-build build -r recipes/flet-web -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Check package contents
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - name: Compare the web client with the PyPI wheel
+        run: |
+          pixi exec --spec python --spec pip -- python -m pip download --no-deps -d whl "flet-web==${FLET_VERSION}"
+          pixi exec --spec python --spec zstandard -- \
+            python recipes/flet-web/compare_with_wheel.py "$OUT"/noarch/flet-web-*.conda whl/*.whl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flet-noarch
+          path: |
+            ${{ env.OUT }}/noarch/*.conda
+            ${{ env.OUT }}/manifest.txt
+          if-no-files-found: error
+
+  # Install the same noarch packages everywhere and run real apps
+  test:
+    needs: build
+    name: test (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest, browser: true, window: true }
+          # no firefox for linux-aarch64 on conda-forge
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm, browser: false, window: true }
+          - { platform: osx-arm64, os: macos-15, browser: true, window: true }
+          - { platform: win-64, os: windows-2025, browser: true, window: true }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: flet-noarch
+          path: ${{ env.OUT }}
+      - name: Create the environment
+        run: |
+          rattler-build --version
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          chan=$(python -c "import pathlib,os; print(pathlib.Path(os.environ['OUT']).resolve().as_uri())")
+          mkdir -p "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          pixi init -c "$chan" -c conda-forge .
+          pixi add "flet==${FLET_VERSION}" flet-web flet-desktop flet-cli pip
+          if [[ "${{ matrix.browser }}" == true ]]; then pixi add firefox geckodriver selenium; fi
+          pixi list | grep -iE "flet|fastapi|uvicorn|websockets|firefox"
+          pixi run pip check
+      - name: Serve over HTTP
+        working-directory: ${{ runner.temp }}/app
+        run: pixi run python "$GITHUB_WORKSPACE/recipes/flet-web/tests/test_serve.py"
+      - name: Render and click in Firefox
+        if: ${{ !cancelled() && matrix.browser }}
+        working-directory: ${{ runner.temp }}/app
+        env:
+          FLET_TEST_SCREENSHOT: ${{ runner.temp }}/app/screenshot.png
+        run: pixi run python "$GITHUB_WORKSPACE/recipes/flet-web/tests/test_browser.py"
+      - name: flet publish, with and without CDN (Pyodide is not in flet-web)
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/app
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          mkdir -p pub && printf 'import flet as ft\n\ndef main(page):\n    page.add(ft.Text("hi"))\n\nft.run(main)\n' > pub/main.py
+          pixi run flet publish pub/main.py --distpath "$PWD/dist-cdn"
+          pixi run flet publish pub/main.py --no-cdn --distpath "$PWD/dist-nocdn"
+          ls dist-cdn dist-nocdn dist-nocdn/pyodide
+          test -f dist-cdn/main.dart.js
+          test ! -e dist-cdn/pyodide
+          test -f dist-nocdn/pyodide/pyodide.asm.wasm
+          test -f dist-nocdn/canvaskit/canvaskit.wasm
+      - name: Open a native window (client downloaded by flet-desktop)
+        if: ${{ !cancelled() && matrix.window }}
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          run=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update -q && sudo apt-get install -qy xvfb libgtk-3-0 libsecret-1-0 > /dev/null
+            run=(xvfb-run -a)
+          fi
+          "${run[@]}" pixi run python "$GITHUB_WORKSPACE/recipes/flet-desktop/test_window.py"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.browser }}
+        with:
+          name: screenshot-${{ matrix.platform }}
+          path: ${{ runner.temp }}/app/screenshot.png
+          if-no-files-found: warn

@@ -1,0 +1,75 @@
+schema_version: 1
+
+# conda-forge/flet-feedstock recipe plus: the patch, run_constraints and the
+# run-time tests.
+
+context:
+  name: flet
+  version: "1.1.4"
+
+package:
+  name: ${{ name|lower }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/flet-${{ version }}.tar.gz
+  sha256: 8d3bd112c32bad3e7688055f9c40b2fb03ae33b0bf7377d7143a8613a8de98b1
+  patches:
+    - patches/0001-Do-not-pip-install-Flet-packages-into-a-conda-enviro.patch
+
+build:
+  number: 1
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  python:
+    entry_points:
+      - flet = flet.cli:main
+
+requirements:
+  host:
+    - pip
+    - python ${{ python_min }}.*
+    - setuptools
+  run:
+    - python >=${{ python_min }}
+    - oauthlib >=3.2.2
+    - httpx >=0.28.1
+    - repath >=0.9.0
+    - msgpack-python >=1.1.0
+    - typing_extensions
+  run_constraints:
+    # flet requires the very same version of its companion packages
+    - flet-web ==${{ version }}
+    - flet-desktop ==${{ version }}
+    - flet-cli ==${{ version }}
+
+tests:
+  - python:
+      imports:
+        - flet
+      pip_check: true
+      python_version:
+        - ${{ python_min }}.*
+        - "*"
+  # flet must never run pip inside the conda environment
+  - script:
+      - python tests/test_no_pip_install.py
+    requirements:
+      run:
+        - pip
+    files:
+      recipe:
+        - tests/test_no_pip_install.py
+
+about:
+  summary: Flet for Python - easily build interactive multi-platform apps in Python
+  license: Apache-2.0
+  license_file:
+    - LICENSE
+  homepage: https://flet.dev
+  repository: https://github.com/flet-dev/flet
+  documentation: https://flet.dev/docs/
+
+extra:
+  recipe-maintainers:
+    - thewchan

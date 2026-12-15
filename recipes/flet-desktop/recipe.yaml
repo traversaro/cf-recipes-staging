@@ -1,0 +1,54 @@
+schema_version: 1
+
+context:
+  version: "1.1.4"
+
+package:
+  name: flet-desktop
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/f/flet-desktop/flet_desktop-${{ version }}.tar.gz
+  sha256: 913238e1c726b7bf956f4477c8ac4f9da8f2226232811c600a8f5bb76bbb9b1f
+
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - pip
+    - setuptools
+  run:
+    - python >=${{ python_min }}
+    - flet ==${{ version }}
+    - rich >=13.0.0
+
+tests:
+  - python:
+      imports:
+        - flet_desktop
+      pip_check: true
+      python_version:
+        - ${{ python_min }}.*
+        - "*"
+
+about:
+  homepage: https://flet.dev
+  summary: Flet Desktop client in Flutter (launcher)
+  description: |
+    Launcher of the native Flet client. Like the PyPI package, it downloads the
+    client binary of this release from https://github.com/flet-dev/flet/releases
+    to ~/.flet/client the first time an app opens a desktop window.
+    Set FLET_VIEW_PATH to use another client.
+  license: Apache-2.0
+  license_file: LICENSE
+  repository: https://github.com/flet-dev/flet
+  documentation: https://flet.dev/docs/
+
+extra:
+  recipe-maintainers:
+    - thewchan
+    - traversaro

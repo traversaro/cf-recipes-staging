@@ -1,0 +1,108 @@
+schema_version: 1
+
+context:
+  version: "1.1.4"
+  # must match .fvmrc of the flet tag (checked in build.sh)
+  flutter_version: "3.47.9"
+
+package:
+  name: flet-web
+  version: ${{ version }}
+
+source:
+  # Python part. The sdist does NOT contain the compiled web client (upstream
+  # deletes it before `uv build --sdist`), but its metadata has the released
+  # version and the `flet ==` pin stamped in, unlike the git tag.
+  - url: https://pypi.org/packages/source/f/flet-web/flet_web-${{ version }}.tar.gz
+    sha256: 84c7d436ef1619046762cea26bd319281e0ba3155f288ba82464857546225dda
+  # Flutter/Dart sources of the web client (+ LICENSE)
+  - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    target_directory: flet-src
+  # Build tool only, not redistributed as such (see README.md: CanvasKit/skwasm)
+  - url: https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${{ flutter_version }}-stable.tar.xz
+    sha256: 25ed8c3c29d51a7353f2a944310b478af8214920639524b19c50a19e6c044c5a
+    target_directory: flutter
+
+build:
+  number: 0
+  noarch: python
+  # noarch packages are built on linux-64 only, hence the linux-x64 Flutter SDK
+  script: build.sh
+
+requirements:
+  build:
+    - bash
+    - git
+    - unzip
+    - which
+  host:
+    - python ${{ python_min }}.*
+    - pip
+    - setuptools
+  run:
+    - python >=${{ python_min }}
+    # flet pip-installs flet-web at run time when the versions differ
+    - flet ==${{ version }}
+    - fastapi-core >=0.115.12
+    - websockets >=13.0
+    - uvicorn-standard >=0.35.0
+
+tests:
+  - python:
+      imports:
+        - flet_web
+        - flet_web.fastapi
+        - flet.fastapi
+      pip_check: true
+      python_version:
+        - ${{ python_min }}.*
+        - "*"
+  - package_contents:
+      site_packages:
+        - flet_web/__init__.py
+        - flet_web/web/index.html
+        - flet_web/web/main.dart.js
+        - flet_web/web/main.dart.wasm
+        - flet_web/web/canvaskit/canvaskit.wasm
+        - flet_web/web/canvaskit/skwasm.wasm
+        - flet_web/web/assets/NOTICES
+        - flet_web/web/assets/FontManifest.json
+        - flet_web/web/assets/DeferredFontManifest.json
+  # Serve an app and fetch the client over HTTP, without any browser
+  - script:
+      - python tests/test_serve.py
+    files:
+      recipe:
+        - tests/test_serve.py
+  # Render the app in a real browser and click a button (no CDN)
+  - script:
+      - python tests/test_browser.py
+    requirements:
+      run:
+        - firefox
+        - geckodriver
+        - selenium
+    files:
+      recipe:
+        - tests/test_browser.py
+
+about:
+  homepage: https://flet.dev
+  summary: Flet web client in Flutter
+  description: |
+    Web server and Flutter web client needed to run Flet apps in a browser.
+    Equivalent of the `flet[web]` extra on PyPI.
+  # flet itself is Apache-2.0; the other licences are those of the Dart packages
+  # and of the Flutter engine compiled into the client (THIRD_PARTY_NOTICES)
+  license: Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND MPL-2.0 AND Zlib
+  license_file:
+    - flet-src/LICENSE
+    - THIRD_PARTY_NOTICES
+  repository: https://github.com/flet-dev/flet
+  documentation: https://flet.dev/docs/
+
+extra:
+  recipe-maintainers:
+    - thewchan
+    - traversaro
