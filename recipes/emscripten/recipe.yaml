@@ -15,6 +15,9 @@ source:
   patches:
     - if: emscripten_version == "3.1.70"
       then: patches/3.1.70-default-features-of-the-LLVM-20-release.patch
+    # new warnings of the LLVM 23 release (5.0.3 was tested with a snapshot)
+    - if: emscripten_version == "5.0.3"
+      then: patches/5.0.3-no-Werror-for-the-system-libraries.patch
 
 build:
   number: 0

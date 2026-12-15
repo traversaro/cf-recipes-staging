@@ -40,6 +40,7 @@ link "${BUILD_PREFIX}/bin/gn" flutter/third_party/gn/gn
 dart="${SRC_DIR}/dart-sdk"
 mkdir -p "${dart}"
 for d in bin lib include; do ln -sfn "${BUILD_PREFIX}/${d}" "${dart}/${d}"; done
+printf '%s\n' "${dart_version}" > "${dart}/version"
 link "${dart}" "flutter/prebuilts/linux-${cpu}/dart-sdk"
 link "${dart}" flutter/third_party/dart/tools/sdks/dart-sdk
 

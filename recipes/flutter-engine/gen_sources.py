@@ -30,20 +30,15 @@ third_party/abseil-cpp
 """.split()
 # Everything is compiled to WASM with the bundled copies, there is no system library
 WEB = """
-flutter/third_party/angle
-flutter/third_party/benchmark
 flutter/third_party/brotli
-flutter/third_party/expat
 flutter/third_party/flatbuffers
 flutter/third_party/freetype2
-flutter/third_party/glfw
 flutter/third_party/harfbuzz
 flutter/third_party/icu
 flutter/third_party/libjpeg-turbo/src
 flutter/third_party/libpng
 flutter/third_party/libwebp
 flutter/third_party/rapidjson
-flutter/third_party/re2
 flutter/third_party/zlib
 """.split()
 
@@ -52,7 +47,6 @@ root, kind = sys.argv[1:]
 # rattler-build needs remotes with a HEAD branch, these mirrors have none
 UPSTREAM = {
     "https://flutter.googlesource.com/third_party/json.git": "https://github.com/nlohmann/json.git",
-    "https://flutter.googlesource.com/third_party/glfw": "https://github.com/glfw/glfw.git",
 }
 
 
@@ -64,7 +58,10 @@ def load(text):
 
 
 deps = load(open(f"{root}/DEPS").read())["deps"]
-for path in sorted(COMMON + (WEB if kind == "web" else []), key=lambda p: (p.count("/"), p)):
+if kind == "web":
+    unused = ("boringssl/src", "googletest", "gtest-parallel", "perfetto/src")
+    COMMON = [p for p in COMMON if not p.endswith(unused)] + WEB
+for path in sorted(COMMON, key=lambda p: (p.count("/"), p)):
     d = deps["engine/src/" + path]
     url, rev = (d if isinstance(d, str) else d["url"]).split("@")
     print(f"  - git: {UPSTREAM.get(url, url)}\n    rev: {rev}\n    depth: 1\n    target_directory: engine/src/{path}")

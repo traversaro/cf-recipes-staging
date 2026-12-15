@@ -1,0 +1,58 @@
+Description: Build against the system libstdc++ instead of the bundled libc++
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/build/config/BUILDCONFIG.gn
++++ b/build/config/BUILDCONFIG.gn
+@@ -358,7 +358,7 @@
+   is_clang = true
+ }
+ 
+-use_flutter_cxx = is_clang && (is_linux || is_android || is_mac || is_ios)
++use_flutter_cxx = false
+ 
+ if (is_msan && !is_linux) {
+   assert(false, "Memory sanitizer is only available on Linux.")
+--- a/build/config/compiler/BUILD.gn
++++ b/build/config/compiler/BUILD.gn
+@@ -608,6 +608,38 @@
+     ]
+   }
+ 
++  if (!use_flutter_cxx) {
++    # libc++ pulled these in transitively; libstdc++ does not.
++    cflags_cc += [
++      "-include",
++      "climits",
++      "-include",
++      "cstdint",
++    ]
++    cflags += [ "-Wno-deprecated-declarations" ]
++    cflags_cc += [ "-Wno-deprecated-declarations" ]
++    # Same: memcpy/memset/strncmp would otherwise be undeclared.
++    cflags_cc += [
++      "-include",
++      "cstring",
++      "-include",
++      "cstdlib",
++    ]
++    # abs() on a float: upstream builds with libc++, which resolves differently.
++    cflags += [ "-Wno-absolute-value" ]
++    # Debian's SPIRV-Headers are newer than the pinned ones, so switches over
++    # spv:: enums miss cases. Keep the warning, drop the -Werror.
++    cflags += [ "-Wno-error=switch" ]
++    # VulkanMemoryAllocator is not nullability-annotated; upstream builds with
++    # the bundled clang where this diagnostic is not enabled.
++    cflags += [ "-Wno-nullability-completeness" ]
++    # Newer clang than the pinned one: double -> float narrowing is pervasive
++    # in skia/impeller inline code (SkRect helpers, impeller::TRect).
++    cflags += [ "-Wno-error=implicit-float-conversion" ]
++    # vulkan_application.h has an unused padding_ member.
++    cflags += [ "-Wno-unused-private-field" ]
++  }
++
+   if (use_flutter_cxx) {
+     # Add libcxx[abi]/include via cflags_cc, cflags_objcc to apply to
+     # C++/Obj-C++ only. Adding them via include_dirs is problematic for Swift,

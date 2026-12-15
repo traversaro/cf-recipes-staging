@@ -111,3 +111,35 @@ jobs:
           name: conda-flutter
           path: ${{ env.OUT }}/*/flutter-3*.conda
           if-no-files-found: error
+
+  web-sdk:
+    needs: emscripten
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: web-sdk-${{ hashFiles('recipes/flutter-web-sdk/**', 'recipes/emscripten/**') }}
+      - uses: actions/download-artifact@v8
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          name: conda-emscripten-3.1.70
+          path: local-channel
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs local-channel
+          rattler-build build -r recipes/flutter-web-sdk -m ci/pinning/conda_build_config.yaml \
+            -m recipes/flutter-web-sdk/variants.yaml \
+            -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-web-sdk
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error

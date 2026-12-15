@@ -101,7 +101,11 @@ source:
 build:
   number: 0
   skip: not linux
-  script: build.sh
+  script:
+    file: build.sh
+    env:
+      dart_version: ${{ dart_version }}
+      flutter_engine_mode: ${{ flutter_engine_mode }}
   dynamic_linking:
     rpaths:
       - lib/
