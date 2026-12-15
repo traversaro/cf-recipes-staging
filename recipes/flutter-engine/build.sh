@@ -14,6 +14,9 @@ esac
 "${BUILD_PREFIX}/bin/dart" --version
 
 pushd engine/src
+# glslang, SPIRV-Tools, ... come from conda-forge: only SPIRV-Cross is used
+find flutter/third_party/vulkan-deps -mindepth 2 -maxdepth 2 -name src \
+  ! -path '*/spirv-cross/*' -exec rm -r {} +
 for p in "${RECIPE_DIR}"/patches/*.patch; do
   sed "s#@PREFIX@#${PREFIX}#g; s#@BUILD_PREFIX@#${BUILD_PREFIX}#g" "${p}" | patch -p1 --no-backup-if-mismatch
 done

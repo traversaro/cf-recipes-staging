@@ -65,10 +65,6 @@ source:
     rev: a9e2ca3b57aba86a22a2df1b84bf12f8cc98806e
     depth: 1
     target_directory: engine/src/flutter/third_party/vulkan-deps
-  - git: https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross
-    rev: b8fcf307f1f347089e3c46eb4451d27f32ebc8d3
-    depth: 1
-    target_directory: engine/src/flutter/third_party/vulkan-deps/spirv-cross/src
   - git: https://chromium.googlesource.com/external/github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator
     rev: c788c52156f3ef7bc7ab769cb03c110a53ac8fcb
     depth: 1

@@ -7,7 +7,12 @@ const root = path.join(process.env.PREFIX, 'share/flutter/bin/cache/flutter_web_
     const mod = await import(path.join(d, 'canvaskit.js'));
     const init = mod.default ?? mod;
     const wasmBinary = require('fs').readFileSync(path.join(d, 'canvaskit.wasm'));
-    const ck = await init({ wasmBinary });
+    // built for browsers: compile the module here instead of fetch()
+    const instantiateWasm = (imports, done) => {
+      WebAssembly.instantiate(wasmBinary, imports).then((r) => done(r.instance, r.module));
+      return {};
+    };
+    const ck = await init({ instantiateWasm });
     const surface = ck.MakeSurface(32, 32);
     const paint = new ck.Paint();
     paint.setColor(ck.Color(10, 200, 30, 1));

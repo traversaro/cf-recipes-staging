@@ -6,7 +6,6 @@ Run it for a new Flutter version and paste the output in recipe.yaml
 (`linux`: recipes/flutter-engine, `web`: recipes/flutter-web-sdk).
 """
 
-import subprocess
 import sys
 
 COMMON = """
@@ -61,19 +60,8 @@ deps = load(open(f"{root}/DEPS").read())["deps"]
 if kind == "web":
     unused = ("boringssl/src", "googletest", "gtest-parallel", "perfetto/src")
     COMMON = [p for p in COMMON if not p.endswith(unused)] + WEB
+# vulkan-deps has submodules (SPIRV-Cross, glslang, ...), that rattler-build fetches too
 for path in sorted(COMMON, key=lambda p: (p.count("/"), p)):
     d = deps["engine/src/" + path]
     url, rev = (d if isinstance(d, str) else d["url"]).split("@")
     print(f"  - git: {UPSTREAM.get(url, url)}\n    rev: {rev}\n    depth: 1\n    target_directory: engine/src/{path}")
-    if path.endswith("vulkan-deps"):
-        # vulkan-deps has a DEPS of its own
-        subprocess.run(["rm", "-rf", "/tmp/vkd"], check=True)
-        subprocess.run(["git", "init", "-q", "/tmp/vkd"], check=True)
-        subprocess.run(["git", "-C", "/tmp/vkd", "fetch", "-q", "--depth=1", url, rev], check=True)
-        ns = load(subprocess.check_output(["git", "-C", "/tmp/vkd", "show", "FETCH_HEAD:DEPS"], text=True))
-        subs = ["spirv-cross/src"]
-        if kind == "web":
-            subs += ["glslang/src", "spirv-headers/src", "spirv-tools/src", "vulkan-headers/src"]
-        for sub in subs:
-            url, rev = ns["deps"][sub]["url"].format(**ns["vars"]).split("@")
-            print(f"  - git: {url}\n    rev: {rev}\n    depth: 1\n    target_directory: engine/src/{path}/{sub}")
