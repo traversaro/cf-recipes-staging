@@ -26,12 +26,19 @@ python "${RECIPE_DIR}/package_config.py" flutter/third_party/dart
 link() { rm -rf "$2"; mkdir -p "$(dirname "$2")"; ln -sfn "$1" "$2"; }
 
 # GN ignores CFLAGS/LDFLAGS: let the compiler itself find the host environment.
+# --no-default-config: conda-forge's clang++.cfg points at the environment of the
+# compiler, where other versions of the same libraries may be.
 # The rpath is also for impellerc, that runs during the build.
 clang="${SRC_DIR}/clang"
+triple="$(uname -m)-conda-linux-gnu"
 mkdir -p "${clang}/bin" "${clang}/lib"
 for t in clang clang++; do
-  printf '#!/bin/sh\nexec "%s" "$@" -isystem "%s" -L"%s" -Wl,-rpath,"%s" -Wno-unused-command-line-argument\n' \
-    "${BUILD_PREFIX}/bin/${t}" "${PREFIX}/include" "${PREFIX}/lib" "${PREFIX}/lib" > "${clang}/bin/${t}"
+  cat > "${clang}/bin/${t}" <<EOF
+#!/bin/sh
+exec "${BUILD_PREFIX}/bin/${t}" --no-default-config "\$@" \\
+  --sysroot="${BUILD_PREFIX}/${triple}/sysroot" -isystem "${PREFIX}/include" \\
+  -L"${PREFIX}/lib" -Wl,-rpath,"${PREFIX}/lib" -Wno-unused-command-line-argument
+EOF
   chmod +x "${clang}/bin/${t}"
 done
 for t in llvm-ar llvm-nm llvm-objcopy llvm-readelf llvm-readobj llvm-strip llvm-symbolizer ld.lld lld; do
