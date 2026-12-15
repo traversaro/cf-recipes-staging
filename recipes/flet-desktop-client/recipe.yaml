@@ -1,6 +1,6 @@
 schema_version: 1
 
-# EXPERIMENTAL, linux-64 only: native client built from source against the
+# EXPERIMENTAL, Linux only: native client built from source against the
 # conda-forge GTK stack, used by flet-desktop instead of the prebuilt client it
 # otherwise downloads. This is upstream's "light" flavor (the Linux default): no
 # flet-audio, flet-video and flet-rive. See the README.
@@ -17,13 +17,10 @@ source:
   - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
     sha256: acb70589dfdc5003b9d02a43fd8643cd04b4bd446793e0cd28b5bbf59a649ac6
     target_directory: flet-src
-  - url: https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${{ flutter_version }}-stable.tar.xz
-    sha256: 25ed8c3c29d51a7353f2a944310b478af8214920639524b19c50a19e6c044c5a
-    target_directory: flutter
 
 build:
   number: 0
-  skip: not (linux and x86_64)
+  skip: not linux
   script: build.sh
   dynamic_linking:
     # libapp.so is a Dart AOT snapshot, not a regular library: do not touch it
@@ -40,19 +37,18 @@ requirements:
     # flutter always calls `clang` and `clang++`
     - clang
     - clangxx
-    - clangxx_linux-64
+    - clangxx_${{ target_platform }}
     - ${{ stdlib('c') }}
     - lld
     - llvm-tools
     - cmake
     - ninja
     - pkg-config
-    # to relocate the prebuilt libflutter_linux_gtk.so
-    - patchelf
     - bash
     - git
-    - unzip
-    - which
+    # compiled from source, see recipes/flutter*
+    - flutter ==${{ flutter_version }}
+    - flutter-engine-linux-release ==${{ flutter_version }}
   host:
     - gtk3
     - atk-1.0
@@ -72,6 +68,11 @@ requirements:
     - gdk-pixbuf
     - harfbuzz
     - epoxy
+    # libraries of the Flutter engine, which is copied in the package
+    - icu
+    - libjpeg-turbo
+    - libpng
+    - libwebp-base
     - at-spi2-atk
     - at-spi2-core
     - dbus

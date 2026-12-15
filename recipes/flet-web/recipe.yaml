@@ -4,6 +4,9 @@ context:
   version: "1.1.4"
   # must match .fvmrc of the flet tag (checked in build.sh)
   flutter_version: "3.47.9"
+  # used by `flet publish` for Python 3.14. The version comes from a manifest that
+  # flet-cli downloads; if it is another one, flet-cli downloads that Pyodide
+  pyodide_version: "314.0.7"
 
 package:
   name: flet-web
@@ -19,23 +22,20 @@ source:
   - url: https://github.com/flet-dev/flet/archive/refs/tags/v${{ version }}.tar.gz
     sha256: acb70589dfdc5003b9d02a43fd8643cd04b4bd446793e0cd28b5bbf59a649ac6
     target_directory: flet-src
-  # Build tool only, not redistributed as such (see README.md: CanvasKit/skwasm)
-  - url: https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${{ flutter_version }}-stable.tar.xz
-    sha256: 25ed8c3c29d51a7353f2a944310b478af8214920639524b19c50a19e6c044c5a
-    target_directory: flutter
 
 build:
   number: 0
   noarch: python
-  # noarch packages are built on linux-64 only, hence the linux-x64 Flutter SDK
   script: build.sh
 
 requirements:
   build:
     - bash
     - git
-    - unzip
-    - which
+    # compiled from source, see recipes/flutter*
+    - flutter ==${{ flutter_version }}
+    - flutter-web-sdk ==${{ flutter_version }}
+    - pyodide-core ==${{ pyodide_version }}
   host:
     - python ${{ python_min }}.*
     - pip
@@ -66,6 +66,8 @@ tests:
         - flet_web/web/main.dart.wasm
         - flet_web/web/canvaskit/canvaskit.wasm
         - flet_web/web/canvaskit/skwasm.wasm
+        - flet_web/web/pyodide/pyodide.mjs
+        - flet_web/web/pyodide/pyodide.asm.wasm
         - flet_web/web/assets/NOTICES
         - flet_web/web/assets/FontManifest.json
         - flet_web/web/assets/DeferredFontManifest.json
@@ -95,10 +97,11 @@ about:
     Equivalent of the `flet[web]` extra on PyPI.
   # flet itself is Apache-2.0; the other licences are those of the Dart packages
   # and of the Flutter engine compiled into the client (THIRD_PARTY_NOTICES)
-  license: Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND MPL-2.0 AND Zlib
+  license: Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND MIT AND MPL-2.0 AND PSF-2.0 AND Zlib
   license_file:
     - flet-src/LICENSE
     - THIRD_PARTY_NOTICES
+    - pyodide_licenses/
   repository: https://github.com/flet-dev/flet
   documentation: https://flet.dev/docs/
 

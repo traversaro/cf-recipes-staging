@@ -7,13 +7,12 @@ export PUB_CACHE="${SRC_DIR}/pub-cache"
 mkdir -p "${HOME}" "${PUB_CACHE}"
 export CI=true
 export FLUTTER_SUPPRESS_ANALYTICS=true DART_SUPPRESS_ANALYTICS=true
-export PATH="${SRC_DIR}/flutter/bin:${PATH}"
-# flutter runs git in its own checkout, whose owner may differ from the build user
-git config --global --add safe.directory "${SRC_DIR}/flutter"
+flutter_cache="${BUILD_PREFIX}/share/flutter/bin/cache"
+pyodide="${BUILD_PREFIX}/share/pyodide"
 
 # Upstream pins one exact Flutter version per release
 wanted=$(sed -n 's/.*"flutter": *"\([^"]*\)".*/\1/p' flet-src/.fvmrc)
-have=$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' flutter/bin/cache/flutter.version.json)
+have=$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' "${flutter_cache}/flutter.version.json")
 if [[ "${wanted}" != "${have}" ]]; then
   echo "flet ${PKG_VERSION} needs Flutter ${wanted}, the recipe provides ${have}"
   exit 1
@@ -37,12 +36,16 @@ from web_fonts import defer_web_fonts
 deferred, removed = defer_web_fonts(Path(sys.argv[1]))
 assert deferred and removed, "unexpected FontManifest.json"
 PY
-cp flutter/bin/cache/flutter_web_sdk/flutter_js/flutter.js.map "${web}/"
+cp "${flutter_cache}/flutter_web_sdk/flutter_js/flutter.js.map" "${web}/"
 # left over by the flutter tool
 rm -f "${web}/.last_build_id"
 
 cp "${web}/assets/NOTICES" THIRD_PARTY_NOTICES
 cp -R "${web}" src/flet_web/web
-# NOT bundled, unlike in the PyPI wheel: web/pyodide (see README.md)
+
+# Pyodide for `flet publish` without CDN, like in the PyPI wheel (but no
+# python.exe/python.bat: launchers to run Pyodide in Node.js on Windows)
+cp -RL "${pyodide}" src/flet_web/web/pyodide
+cp -R "${BUILD_PREFIX}/share/doc/pyodide-core/licenses" pyodide_licenses
 
 "${PYTHON}" -m pip install . -vv --no-deps --no-build-isolation

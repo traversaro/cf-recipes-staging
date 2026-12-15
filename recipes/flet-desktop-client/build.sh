@@ -6,11 +6,9 @@ export PUB_CACHE="${SRC_DIR}/pub-cache"
 mkdir -p "${HOME}" "${PUB_CACHE}"
 export CI=true
 export FLUTTER_SUPPRESS_ANALYTICS=true DART_SUPPRESS_ANALYTICS=true
-export PATH="${SRC_DIR}/flutter/bin:${PATH}"
-git config --global --add safe.directory "${SRC_DIR}/flutter"
 
 wanted=$(sed -n 's/.*"flutter": *"\([^"]*\)".*/\1/p' flet-src/.fvmrc)
-have=$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' flutter/bin/cache/flutter.version.json)
+have=$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' "${BUILD_PREFIX}/share/flutter/bin/cache/flutter.version.json")
 [[ "${wanted}" == "${have}" ]]
 
 # cmake is called by flutter, so it can only be configured from the environment
@@ -29,7 +27,7 @@ if diff pubspec.lock.orig pubspec.lock | grep '^>'; then
   exit 1
 fi
 flutter build linux --release --no-pub -v --build-name="${PKG_VERSION}" --build-number="${PKG_BUILDNUM}"
-bundle=build/linux/x64/release/bundle
+bundle=$(echo build/linux/*/release/bundle)
 popd
 
 dest="${PREFIX}/lib/flet-desktop-client"

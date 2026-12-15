@@ -72,3 +72,7 @@ cp ports/bzip2/bzip2-*/LICENSE licenses/bzip2.txt
 cp cpython/downloads/hiwire/LICENSE licenses/hiwire.txt
 cp "${em}/LICENSE" licenses/emscripten.txt
 cp "${em}/system/lib/libc/musl/COPYRIGHT" licenses/musl.txt
+# for the packages that bundle a copy
+mkdir -p "${PREFIX}/share/doc/pyodide-core"
+cp LICENSE licenses/Pyodide.txt
+cp -R licenses "${PREFIX}/share/doc/pyodide-core/"

@@ -9,7 +9,7 @@ export FLUTTER_SUPPRESS_ANALYTICS=true CI=true
 
 [[ "$(sed -n 's/.*"frameworkVersion": *"\(.*\)",/\1/p' "${RECIPE_DIR}/flutter.version.json")" == "${PKG_VERSION}" ]]
 
-cp -R packages LICENSE PATENT_GRANT analysis_options.yaml pubspec.yaml "${dest}/"
+cp -R packages LICENSE PATENT_GRANT analysis_options.yaml pubspec.yaml pubspec.lock "${dest}/"
 mkdir -p "${dest}/bin/internal" "${dest}/dev" "${dest}/examples"
 cp bin/internal/*.version "${dest}/bin/internal/"
 touch "${dest}/dev/.keep" "${dest}/examples/.keep"
