@@ -29,10 +29,6 @@ source:
     rev: 416e33b0ffaef062a60ec966bb8c82ed2b83f128
     depth: 1
     target_directory: engine/src/flutter/third_party/dart
-  - git: https://chromium.googlesource.com/external/github.com/google/googletest
-    rev: e9907112b47255d50b4d343e7e2160bce8dc85d1
-    depth: 1
-    target_directory: engine/src/flutter/third_party/googletest
   - git: https://chromium.googlesource.com/external/github.com/google/gtest-parallel
     rev: 38191e2733d7cbaeaef6a3f1a942ddeb38a2ad14
     depth: 1
@@ -125,6 +121,9 @@ requirements:
     - gdk-pixbuf
     - glib
     - glslang
+    # the engine's tests; gtest_prod.h in all the builds
+    - gmock
+    - gtest
     - harfbuzz
     - icu
     - inja
@@ -162,6 +161,8 @@ requirements:
       - flatbuffers
       - fontconfig
       - gdk-pixbuf
+      - gmock
+      - gtest
       - libflatbuffers
       - libgl
       - libxkbcommon

@@ -42,7 +42,7 @@ message: the command never downloads binaries.
 
 From conda-forge: GTK, ICU, HarfBuzz, FreeType, Fontconfig, libpng, libjpeg-turbo,
 libwebp, zlib, expat, glslang, SPIRV-Tools, SPIRV-Headers, Vulkan headers and loader,
-FlatBuffers, RapidJSON, Abseil, shaderc, inja, nlohmann_json, VulkanMemoryAllocator.
+FlatBuffers, RapidJSON, Abseil, shaderc, inja, nlohmann_json, VulkanMemoryAllocator, googletest.
 
 Still compiled in:
 
@@ -54,7 +54,6 @@ Still compiled in:
 | SPIRV-Cross | only in `impellerc` (build tool). conda-forge's library exports the C API, the engine needs the C++ one: solvable in that feedstock, with the static libraries |
 | Perfetto | tracing in the Dart VM; no conda-forge package |
 | wuffs, libtess2 | small (image decoding in Skia; tessellation tool); no conda-forge package |
-| googletest | headers only |
 
 Debian keeps Skia, the Dart VM and BoringSSL too, for the same reason: no compatible
 ABI, and the engine includes their internals.

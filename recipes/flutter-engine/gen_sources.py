@@ -15,7 +15,6 @@ flutter/third_party/dart/third_party/perfetto/src
 flutter/third_party/dart/third_party/pkg/core
 flutter/third_party/dart/third_party/pkg/test
 flutter/third_party/dart/third_party/pkg/tools
-flutter/third_party/googletest
 flutter/third_party/gtest-parallel
 flutter/third_party/libtess2
 flutter/third_party/skia
@@ -58,7 +57,7 @@ def load(text):
 
 deps = load(open(f"{root}/DEPS").read())["deps"]
 if kind == "web":
-    unused = ("boringssl/src", "googletest", "gtest-parallel", "perfetto/src")
+    unused = ("boringssl/src", "gtest-parallel", "perfetto/src")
     COMMON = [p for p in COMMON if not p.endswith(unused)] + WEB
 # vulkan-deps has submodules (SPIRV-Cross, glslang, ...), that rattler-build fetches too
 for path in sorted(COMMON, key=lambda p: (p.count("/"), p)):

@@ -65,6 +65,7 @@ link "${PREFIX}/include/zconf.h" flutter/third_party/zlib/zconf.h
 
 # header-only libraries, and the headers of Abseil (patches/0021)
 link "${PREFIX}/include/absl" third_party/abseil-cpp/absl
+link "${PREFIX}/include/gtest" flutter/third_party/googletest/googletest/include/gtest
 link "${PREFIX}/include/inja" flutter/third_party/inja/include/inja
 link "${PREFIX}/include/nlohmann" flutter/third_party/json/include/nlohmann
 link "${PREFIX}/include/vma/vk_mem_alloc.h" flutter/third_party/vulkan_memory_allocator/include/vk_mem_alloc.h

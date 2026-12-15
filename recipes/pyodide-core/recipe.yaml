@@ -132,6 +132,7 @@ tests:
       run:
         - nodejs 24.*
         - python 3.14.*
+        - cryptography
         - hatch-vcs
         - hatchling
         - hypothesis
@@ -142,6 +143,7 @@ tests:
         - pytest 8.*
         - pytest-asyncio
         - pytest-httpserver
+        - pytest-timeout
         - selenium
         - tblib >=3
     files:
@@ -154,6 +156,7 @@ tests:
         - pytest-pyodide/
       recipe:
         - tests/test_upstream.sh
+        - tests/known_failures.txt
 
 about:
   homepage: https://pyodide.org
