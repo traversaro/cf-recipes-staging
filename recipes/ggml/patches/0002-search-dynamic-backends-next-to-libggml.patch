@@ -1,0 +1,99 @@
+From a4371d46d6913128fea9cc3e14d94a88d10c741a Mon Sep 17 00:00:00 2001
+From: Silvio Traversaro <a@b>
+Date: Tue, 8 Dec 2026 11:24:21 +0100
+Subject: [PATCH] Search dynamic backends in the directory of the ggml library
+
+---
+ src/CMakeLists.txt       |  6 ++++-
+ src/ggml-backend-reg.cpp | 50 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 55 insertions(+), 1 deletion(-)
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 20de5a8..df5a8fa 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -387,8 +387,12 @@ function(ggml_add_backend_library backend)
+         add_dependencies(ggml ${backend})
+         if (GGML_BACKEND_DIR)
+             install(TARGETS ${backend} LIBRARY DESTINATION ${GGML_BACKEND_DIR})
+-        else()
++        elseif (WIN32)
+             install(TARGETS ${backend} LIBRARY DESTINATION ${CMAKE_INSTALL_BINDIR})
++        else()
++            # install dynamically loaded backends next to libggml, where
++            # ggml_backend_load_all() also looks for them
++            install(TARGETS ${backend} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+         endif()
+     else()
+         add_library(${backend} ${ARGN})
+diff --git a/src/ggml-backend-reg.cpp b/src/ggml-backend-reg.cpp
+index 680463c..8a4afe1 100644
+--- a/src/ggml-backend-reg.cpp
++++ b/src/ggml-backend-reg.cpp
+@@ -468,6 +468,49 @@ static fs::path get_executable_path() {
+ #endif
+ }
+ 
++// Directory that contains the shared library implementing this file (libggml),
++// so that backends installed next to libggml are found independently of the
++// location of the executable, the current working directory or of an absolute
++// path hardcoded at build time (that may be invalidated by relocation).
++static fs::path get_library_path() {
++#if defined(_WIN32)
++    HMODULE hm = NULL;
++    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
++                            reinterpret_cast<LPCWSTR>(&get_library_path), &hm)) {
++        return {};
++    }
++    std::vector<wchar_t> path(MAX_PATH);
++    while (true) {
++        DWORD len = GetModuleFileNameW(hm, path.data(), (DWORD) path.size());
++        if (len == 0) {
++            return {};
++        }
++        if (len < path.size()) {
++            std::wstring base_path(path.data(), len);
++            auto last_slash = base_path.find_last_of(L'\\');
++            if (last_slash != std::wstring::npos) {
++                base_path = base_path.substr(0, last_slash);
++            }
++            return base_path + L"\\";
++        }
++        path.resize(path.size() * 2);
++    }
++#elif defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__)
++    Dl_info info;
++    if (dladdr(reinterpret_cast<void *>(&get_library_path), &info) == 0 || info.dli_fname == nullptr) {
++        return {};
++    }
++    std::string base_path(info.dli_fname);
++    auto last_slash = base_path.find_last_of('/');
++    if (last_slash == std::string::npos) {
++        return {};
++    }
++    return base_path.substr(0, last_slash) + "/";
++#else
++    return {};
++#endif
++}
++
+ static fs::path backend_filename_prefix() {
+ #ifdef _WIN32
+     return fs::u8path("ggml-");
+@@ -495,6 +538,13 @@ static ggml_backend_reg_t ggml_backend_load_best(const char * name, bool silent,
+ #ifdef GGML_BACKEND_DIR
+         search_paths.push_back(fs::u8path(GGML_BACKEND_DIR));
+ #endif
++        // directory of the ggml library itself
++        {
++            fs::path lib_path = get_library_path();
++            if (!lib_path.empty()) {
++                search_paths.push_back(lib_path);
++            }
++        }
+         // default search paths: executable directory, current directory
+         search_paths.push_back(get_executable_path());
+         std::error_code cwd_ec;
+-- 
+2.43.0
+

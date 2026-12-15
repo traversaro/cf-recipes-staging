@@ -1,0 +1,5 @@
+# jaxlib on conda-forge is currently built against libabseil 20260817 (the global
+# pinning is still at 20260526): build the core bindings against the same abseil so
+# that mujoco-mjx (mujoco-core + jaxlib) is installable. Drop once the pinning is updated.
+libabseil:
+  - "20260817"

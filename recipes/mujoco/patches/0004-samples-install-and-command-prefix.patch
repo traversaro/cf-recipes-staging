@@ -1,0 +1,62 @@
+From: conda-forge mujoco-feedstock maintainers
+Subject: [PATCH] Install the samples when built standalone and allow a prefix for their names
+
+---
+diff --git a/sample/CMakeLists.txt b/sample/CMakeLists.txt
+index 30c783f..7c9128c 100644
+--- a/sample/CMakeLists.txt
++++ b/sample/CMakeLists.txt
+@@ -41,8 +41,8 @@ set(SAMPLE_STANDALONE OFF)
+ set(_INSTALL_SAMPLES ON)
+ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+   set(SAMPLE_STANDALONE ON)
+-  # If standalone, do not install the samples.
+-  set(_INSTALL_SAMPLES OFF)
++  # conda-forge: samples are built standalone against the installed libmujoco and installed
++  #set(_INSTALL_SAMPLES OFF)
+ endif()
+ 
+ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+@@ -57,6 +57,13 @@ include(SampleDependencies)
+ 
+ set(MUJOCO_SAMPLE_COMPILE_OPTIONS "${AVX_COMPILE_OPTIONS}" "${EXTRA_COMPILE_OPTIONS}")
+ set(MUJOCO_SAMPLE_LINK_OPTIONS "${EXTRA_LINK_OPTIONS}")
++set(MUJOCO_SAMPLE_COMMAND_PREFIX "" CACHE STRING "Prefix to prepend to output names.")
++function(mujoco_sample_set_command_prefix target)
++  if(NOT MUJOCO_SAMPLE_COMMAND_PREFIX STREQUAL "")
++    set_target_properties(${target} PROPERTIES
++      OUTPUT_NAME ${MUJOCO_SAMPLE_COMMAND_PREFIX}${target})
++  endif()
++endfunction()
+ 
+ if(MUJOCO_HARDEN)
+   if(WIN32)
+@@ -159,8 +166,6 @@ endif()
+ 
+ if(_INSTALL_SAMPLES)
+ 
+-  include(TargetAddRpath)
+-
+   # Add support to RPATH for the samples.
+   set(MUJOCO_INSTALL_SAMPLES
+       basic
+@@ -172,16 +177,9 @@ if(_INSTALL_SAMPLES)
+     list(APPEND MUJOCO_INSTALL_SAMPLES render)
+   endif()
+ 
+-  target_add_rpath(
+-    TARGETS
+-    ${MUJOCO_INSTALL_SAMPLES}
+-    INSTALL_DIRECTORY
+-    "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}"
+-    LIB_DIRS
+-    "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}"
+-    DEPENDS
+-    MUJOCO_ENABLE_RPATH
+-  )
++  foreach(_sample ${MUJOCO_INSTALL_SAMPLES})
++    mujoco_sample_set_command_prefix(${_sample})
++  endforeach()
+ 
+   install(
+     TARGETS ${MUJOCO_INSTALL_SAMPLES}

@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euxo pipefail
+
+rm -rf build_samples
+mkdir build_samples
+cd build_samples
+
+cmake ${CMAKE_ARGS} -GNinja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_SHARED_LIBS:BOOL=ON \
+      -DMUJOCO_ENABLE_AVX:BOOL=OFF \
+      -DMUJOCO_SAMPLES_USE_SYSTEM_MUJOCO:BOOL=ON \
+      -DMUJOCO_SAMPLES_USE_SYSTEM_GLFW:BOOL=ON \
+      -DMUJOCO_EXTRAS_STATIC_GLFW:BOOL=OFF \
+      -DMUJOCO_ENABLE_RPATH:BOOL=OFF \
+      -DMUJOCO_SAMPLE_COMMAND_PREFIX:STRING="mujoco-" \
+      -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES=${RECIPE_DIR}/fetchcontent_to_find_package_provider.cmake \
+      ${SRC_DIR}/sample
+
+cmake --build . --config Release
+
+
+cmake --build . --config Release --target install

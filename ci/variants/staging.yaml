@@ -1,0 +1,6 @@
+# Staging-only reduction of the build matrix to keep CI time reasonable:
+# a single Python version (conda-forge builds 3.11-3.14).
+python:
+  - 3.13.* *_cp313
+is_python_min:
+  - false

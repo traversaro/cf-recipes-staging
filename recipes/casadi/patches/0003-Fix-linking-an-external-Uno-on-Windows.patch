@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: conda-forge recipe prototype <noreply@conda-forge.org>
+Date: Tue, 8 Dec 2026 19:36:28 +0100
+Subject: [PATCH] Fix linking an external Uno on Windows
+
+The imported target of an external Uno was SHARED IMPORTED with only
+IMPORTED_LOCATION. On Windows, Finduno.cmake finds the import library,
+and a SHARED IMPORTED target is linked through IMPORTED_IMPLIB, so the
+build failed with 'uno-NOTFOUND'. Use an UNKNOWN IMPORTED target, which
+links the library that was found on every platform.
+---
+ CMakeLists.txt | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9d3009c..25e4dd5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -2235,7 +2235,9 @@ if(WITH_UNO)
+   else()
+     # try to find system csparse
+     find_package(uno REQUIRED)
+-    add_library(uno SHARED IMPORTED GLOBAL)
++    # UNKNOWN: Finduno.cmake finds the import library on Windows, which a
++    # SHARED IMPORTED target would need as IMPORTED_IMPLIB (uno-NOTFOUND)
++    add_library(uno UNKNOWN IMPORTED GLOBAL)
+     set_target_properties(uno PROPERTIES
+       IMPORTED_LOCATION "${UNO_LIBRARY}"
+       INTERFACE_INCLUDE_DIRECTORIES "${UNO_INCLUDE_DIRS}"
+-- 
+2.43.0
+
