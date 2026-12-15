@@ -1,0 +1,19 @@
+Description: Drop the SwiftShader component, which only the test binaries link
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- /dev/null
++++ b/flutter/third_party/swiftshader/BUILD.gn
+@@ -0,0 +1,5 @@
++# SwiftShader is not in the source package; only the test binaries link it.
++config("swiftshader_config") {}
++
++group("swiftshader") {
++}
+--- /dev/null
++++ b/flutter/third_party/swiftshader/src/Vulkan/BUILD.gn
+@@ -0,0 +1,2 @@
++group("swiftshader_libvulkan_static") {
++}

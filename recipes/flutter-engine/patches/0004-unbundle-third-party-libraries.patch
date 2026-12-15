@@ -1,0 +1,624 @@
+Description: Build against the system copies of the bundled third-party libraries
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/flutter/third_party/libjpeg-turbo/BUILD.gn
++++ b/flutter/third_party/libjpeg-turbo/BUILD.gn
+@@ -1,185 +1,7 @@
+-# Copyright 2013 The Flutter Authors. All rights reserved.
+-# Use of this source code is governed by a BSD-style license that can be
+-# found in the LICENSE file.
+-
+-_source_location = "//flutter/third_party/libjpeg-turbo/src"
+-
+-if (current_cpu == "arm") {
+-  import("//build/config/arm.gni")
+-}
+-
+-if (is_fuchsia) {
+-  import("//flutter/tools/fuchsia/gn-sdk/src/gn_configs.gni")
+-}
+-
+-if ((current_cpu == "x86" || current_cpu == "x64") && is_fuchsia &&
+-    !using_fuchsia_sdk) {
+-  import("//third_party/yasm/yasm_assemble.gni")
+-
+-  yasm_assemble("simd_asm") {
+-    defines = []
+-
+-    if (current_cpu == "x86") {
+-      sources = [
+-        "$_source_location/simd/jccolor-mmx.asm",
+-        "$_source_location/simd/jccolor-sse2.asm",
+-        "$_source_location/simd/jcgray-mmx.asm",
+-        "$_source_location/simd/jcgray-sse2.asm",
+-        "$_source_location/simd/jchuff-sse2.asm",
+-        "$_source_location/simd/jcsample-mmx.asm",
+-        "$_source_location/simd/jcsample-sse2.asm",
+-        "$_source_location/simd/jdcolor-mmx.asm",
+-        "$_source_location/simd/jdcolor-sse2.asm",
+-        "$_source_location/simd/jdmerge-mmx.asm",
+-        "$_source_location/simd/jdmerge-sse2.asm",
+-        "$_source_location/simd/jdsample-mmx.asm",
+-        "$_source_location/simd/jdsample-sse2.asm",
+-        "$_source_location/simd/jfdctflt-3dn.asm",
+-        "$_source_location/simd/jfdctflt-sse.asm",
+-        "$_source_location/simd/jfdctfst-mmx.asm",
+-        "$_source_location/simd/jfdctfst-sse2.asm",
+-        "$_source_location/simd/jfdctint-mmx.asm",
+-        "$_source_location/simd/jfdctint-sse2.asm",
+-        "$_source_location/simd/jidctflt-3dn.asm",
+-        "$_source_location/simd/jidctflt-sse.asm",
+-        "$_source_location/simd/jidctflt-sse2.asm",
+-        "$_source_location/simd/jidctfst-mmx.asm",
+-        "$_source_location/simd/jidctfst-sse2.asm",
+-        "$_source_location/simd/jidctint-mmx.asm",
+-        "$_source_location/simd/jidctint-sse2.asm",
+-        "$_source_location/simd/jidctred-mmx.asm",
+-        "$_source_location/simd/jidctred-sse2.asm",
+-        "$_source_location/simd/jquant-3dn.asm",
+-        "$_source_location/simd/jquant-mmx.asm",
+-        "$_source_location/simd/jquant-sse.asm",
+-        "$_source_location/simd/jquantf-sse2.asm",
+-        "$_source_location/simd/jquanti-sse2.asm",
+-        "$_source_location/simd/jsimdcpu.asm",
+-      ]
+-
+-      defines += [
+-        "__x86__",
+-        "PIC",
+-      ]
+-    } else if (current_cpu == "x64") {
+-      sources = [
+-        "$_source_location/simd/jccolor-sse2-64.asm",
+-        "$_source_location/simd/jcgray-sse2-64.asm",
+-        "$_source_location/simd/jchuff-sse2-64.asm",
+-        "$_source_location/simd/jcsample-sse2-64.asm",
+-        "$_source_location/simd/jdcolor-sse2-64.asm",
+-        "$_source_location/simd/jdmerge-sse2-64.asm",
+-        "$_source_location/simd/jdsample-sse2-64.asm",
+-        "$_source_location/simd/jfdctflt-sse-64.asm",
+-        "$_source_location/simd/jfdctfst-sse2-64.asm",
+-        "$_source_location/simd/jfdctint-sse2-64.asm",
+-        "$_source_location/simd/jidctflt-sse2-64.asm",
+-        "$_source_location/simd/jidctfst-sse2-64.asm",
+-        "$_source_location/simd/jidctint-sse2-64.asm",
+-        "$_source_location/simd/jidctred-sse2-64.asm",
+-        "$_source_location/simd/jquantf-sse2-64.asm",
+-        "$_source_location/simd/jquanti-sse2-64.asm",
+-      ]
+-
+-      defines += [
+-        "__x86_64__",
+-        "PIC",
+-      ]
+-    }
+-
+-    defines += [ "ELF" ]
+-  }
+-}
+-
+ config("libjpeg_config") {
+-  include_dirs = [ _source_location ]
+ }
+ 
+-static_library("simd") {
+-  configs += [ ":libjpeg_config" ]
+-
+-  if (!is_fuchsia || using_fuchsia_sdk) {
+-    sources = [ "$_source_location/jsimd_none.c" ]
+-  } else if (current_cpu == "x86") {
+-    deps = [ ":simd_asm" ]
+-
+-    sources = [ "$_source_location/simd/jsimd_i386.c" ]
+-  } else if (current_cpu == "x64") {
+-    deps = [ ":simd_asm" ]
+-
+-    sources = [ "$_source_location/simd/jsimd_x86_64.c" ]
+-  } else if (current_cpu == "arm" && arm_version >= 7 &&
+-             (arm_use_neon || arm_optionally_use_neon)) {
+-    sources = [
+-      "$_source_location/simd/jsimd_arm.c",
+-      "$_source_location/simd/jsimd_arm_neon.S",
+-    ]
+-  } else if (current_cpu == "arm64") {
+-    sources = [
+-      "$_source_location/simd/jsimd_arm64.c",
+-      "$_source_location/simd/jsimd_arm64_neon.S",
+-    ]
+-  } else {
+-    sources = [ "$_source_location/jsimd_none.c" ]
+-  }
+-}
+-
+-static_library("libjpeg") {
+-  sources = [
+-    "$_source_location/jcapimin.c",
+-    "$_source_location/jcapistd.c",
+-    "$_source_location/jccoefct.c",
+-    "$_source_location/jccolor.c",
+-    "$_source_location/jcdctmgr.c",
+-    "$_source_location/jchuff.c",
+-    "$_source_location/jcinit.c",
+-    "$_source_location/jcmainct.c",
+-    "$_source_location/jcmarker.c",
+-    "$_source_location/jcmaster.c",
+-    "$_source_location/jcomapi.c",
+-    "$_source_location/jcparam.c",
+-    "$_source_location/jcphuff.c",
+-    "$_source_location/jcprepct.c",
+-    "$_source_location/jcsample.c",
+-    "$_source_location/jdapimin.c",
+-    "$_source_location/jdapistd.c",
+-    "$_source_location/jdatadst.c",
+-    "$_source_location/jdatasrc.c",
+-    "$_source_location/jdcoefct.c",
+-    "$_source_location/jdcolor.c",
+-    "$_source_location/jddctmgr.c",
+-    "$_source_location/jdhuff.c",
+-    "$_source_location/jdinput.c",
+-    "$_source_location/jdmainct.c",
+-    "$_source_location/jdmarker.c",
+-    "$_source_location/jdmaster.c",
+-    "$_source_location/jdmerge.c",
+-    "$_source_location/jdphuff.c",
+-    "$_source_location/jdpostct.c",
+-    "$_source_location/jdsample.c",
+-    "$_source_location/jerror.c",
+-    "$_source_location/jfdctflt.c",
+-    "$_source_location/jfdctfst.c",
+-    "$_source_location/jfdctint.c",
+-    "$_source_location/jidctflt.c",
+-    "$_source_location/jidctfst.c",
+-    "$_source_location/jidctint.c",
+-    "$_source_location/jidctred.c",
+-    "$_source_location/jmemmgr.c",
+-    "$_source_location/jmemnobs.c",
+-    "$_source_location/jquant1.c",
+-    "$_source_location/jquant2.c",
+-    "$_source_location/jutils.c",
+-  ]
+-
+-  defines = [
+-    "WITH_SIMD",
+-    "NO_GETENV",
+-  ]
+-
+-  configs += [ ":libjpeg_config" ]
+-
++source_set("libjpeg") {
+   public_configs = [ ":libjpeg_config" ]
+-
+-  deps = [ ":simd" ]
++  libs = [ "jpeg" ]
+ }
+--- /dev/null
++++ b/flutter/third_party/angle/BUILD.gn
+@@ -0,0 +1,25 @@
++config("angle_config") {}
++
++config("gl_prototypes") {}
++
++config("external_config") {}
++
++source_set("libEGL_static") {
++  public_configs = [ ":angle_config" ]
++  libs = [ "EGL" ]
++}
++
++source_set("libGLESv2_static") {
++  public_configs = [ ":angle_config" ]
++  libs = [ "GLESv2" ]
++}
++
++source_set("libEGL") {
++  public_configs = [ ":angle_config" ]
++  libs = [ "EGL" ]
++}
++
++source_set("libGLESv2") {
++  public_configs = [ ":angle_config" ]
++  libs = [ "GLESv2" ]
++}
+--- /dev/null
++++ b/flutter/third_party/benchmark/BUILD.gn
+@@ -0,0 +1,8 @@
++config("benchmark_config") {}
++
++source_set("benchmark") {
++  public_configs = [ ":benchmark_config" ]
++  libs = [
++      "benchmark",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/dart/build/config/gclient_args.gni
+@@ -0,0 +1,3 @@
++declare_args() {
++  build_devtools_from_sources = false
++}
+--- /dev/null
++++ b/flutter/third_party/expat/BUILD.gn
+@@ -0,0 +1,8 @@
++config("expat_config") {}
++
++source_set("expat") {
++  public_configs = [ ":expat_config" ]
++  libs = [
++      "expat",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/flatbuffers/BUILD.gn
+@@ -0,0 +1,6 @@
++config("flatbuffers_config") {}
++
++source_set("flatbuffers") {
++  public_configs = [ ":flatbuffers_config" ]
++  libs = [ "flatbuffers" ]
++}
+--- /dev/null
++++ b/flutter/third_party/flatbuffers/flatbuffers.gni
+@@ -0,0 +1,46 @@
++# Runs the system flatc instead of building one from source.
++template("flatbuffers") {
++  assert(defined(invoker.flatbuffers),
++         "Flatbuffer schema files must be specified.")
++
++  flatc_target_name = "flatc_$target_name"
++  action_foreach(flatc_target_name) {
++    script = "//flutter/third_party/flatbuffers/flatc_shim.py"
++    sources = invoker.flatbuffers
++    outputs = [ "$target_gen_dir/{{source_name_part}}_flatbuffers.h" ]
++    args = [
++      "--warnings-as-errors",
++      "--cpp",
++      "--cpp-std",
++      "c++17",
++      "--cpp-static-reflection",
++      "--gen-object-api",
++      "--filename-suffix",
++      "_flatbuffers",
++      "-o",
++      rebase_path(target_gen_dir, root_build_dir),
++      "{{source}}",
++    ]
++  }
++
++  source_set(target_name) {
++    forward_variables_from(invoker,
++                           "*",
++                           [
++                             "flatbuffers",
++                             "sources",
++                             "deps",
++                           ])
++    sources = get_target_outputs(":$flatc_target_name")
++    if (defined(invoker.sources)) {
++      sources += invoker.sources
++    }
++    deps = [
++      ":$flatc_target_name",
++      "//flutter/third_party/flatbuffers",
++    ]
++    if (defined(invoker.deps)) {
++      deps += invoker.deps
++    }
++  }
++}
+--- /dev/null
++++ b/flutter/third_party/flatbuffers/flatc_shim.py
+@@ -0,0 +1,44 @@
++#!/usr/bin/env python3
++"""Debian shim: invoke the system flatc to compile one .fbs schema.
++
++flatc mirrors the directory layout of each input under -o, which only lines
++up when the input is named relative to -o.  Given the absolute path ninja
++passes it writes the header flat into the build directory, or refuses, and
++exits 0 either way, so the build runs on to a missing include.  Run flatc
++from -o with the input named relative to there instead.
++"""
++import os, subprocess, sys
++
++# Options that take the next argument as their value.
++VALUED = {"-o", "-I", "--cpp-std", "--filename-suffix", "--filename-ext",
++          "--cpp-include", "--cpp-ptr-type", "--cpp-str-type",
++          "--include-prefix", "--root-type"}
++
++
++def main():
++    args = sys.argv[1:]
++    outdir = "."
++    options = []
++    inputs = []
++    i = 0
++    while i < len(args):
++        arg = args[i]
++        if arg in VALUED:
++            if arg == "-o":
++                outdir = args[i + 1]
++            else:
++                options += [arg, args[i + 1]]
++            i += 2
++        elif arg.startswith("-"):
++            options.append(arg)
++            i += 1
++        else:
++            inputs.append(arg)
++            i += 1
++    os.makedirs(outdir, exist_ok=True)
++    inputs = [os.path.relpath(name, outdir) for name in inputs]
++    subprocess.check_call(["@BUILD_PREFIX@/bin/flatc"] + options +
++                          ["-o", "."] + inputs, cwd=outdir)
++
++
++main()
+--- /dev/null
++++ b/flutter/third_party/freetype2/BUILD.gn
+@@ -0,0 +1,12 @@
++config("freetype2_config") {
++  include_dirs = [
++    "@PREFIX@/include/freetype2",
++  ]
++}
++
++source_set("freetype2") {
++  public_configs = [ ":freetype2_config" ]
++  libs = [
++      "freetype",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/glfw/BUILD.gn
+@@ -0,0 +1,12 @@
++config("glfw_config") {
++  include_dirs = [
++    "@PREFIX@/include/GLFW",
++  ]
++}
++
++source_set("glfw") {
++  public_configs = [ ":glfw_config" ]
++  libs = [
++      "glfw",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/glfw/glfw_args.gni
+@@ -0,0 +1,4 @@
++declare_args() {
++  glfw_drm = false
++  glfw_vulkan_library = ""
++}
+--- /dev/null
++++ b/flutter/third_party/googletest/BUILD.gn
+@@ -0,0 +1,21 @@
++config("googletest_config") {}
++
++source_set("googletest") {
++  public_configs = [ ":googletest_config" ]
++  libs = [ "gtest" ]
++}
++
++source_set("gtest") {
++  public_configs = [ ":googletest_config" ]
++  libs = [ "gtest" ]
++}
++
++source_set("gtest_main") {
++  public_configs = [ ":googletest_config" ]
++  libs = [ "gtest_main", "gtest" ]
++}
++
++source_set("gmock") {
++  public_configs = [ ":googletest_config" ]
++  libs = [ "gmock", "gtest" ]
++}
+--- /dev/null
++++ b/flutter/third_party/harfbuzz/BUILD.gn
+@@ -0,0 +1,17 @@
++config("harfbuzz_config") {
++  include_dirs = [
++    "@PREFIX@/include/harfbuzz",
++  ]
++}
++
++source_set("harfbuzz") {
++  public_configs = [ ":harfbuzz_config" ]
++  libs = [
++      "harfbuzz",
++  ]
++}
++
++source_set("harfbuzz_subset") {
++  public_configs = [ ":harfbuzz_config" ]
++  libs = [ "harfbuzz", "harfbuzz-subset" ]
++}
+--- /dev/null
++++ b/flutter/third_party/icu/BUILD.gn
+@@ -0,0 +1,42 @@
++config("icu_config") {
++  include_dirs = [ "//flutter" ]
++}
++
++source_set("headers") {
++  public_configs = [ ":icu_config" ]
++}
++
++source_set("icuuc") {
++  public_configs = [ ":icu_config" ]
++  libs = [ "icuuc", "icudata" ]
++  public_deps = [ ":headers" ]
++}
++
++source_set("icui18n") {
++  public_configs = [ ":icu_config" ]
++  libs = [ "icui18n" ]
++  public_deps = [ ":icuuc" ]
++}
++
++config("icuuc_hidden_visibility_impl") {
++  cflags = [ "-fvisibility=hidden" ]
++}
++
++config("icui18n_hidden_visibility_impl") {
++  cflags = [ "-fvisibility=hidden" ]
++}
++
++# The secondary tree forwards these as deps, so they must be targets.
++source_set("icuuc_hidden_visibility") {
++  public_configs = [ ":icuuc_hidden_visibility_impl" ]
++  public_deps = [ ":icuuc" ]
++}
++
++source_set("icui18n_hidden_visibility") {
++  public_configs = [ ":icui18n_hidden_visibility_impl" ]
++  public_deps = [ ":icui18n" ]
++}
++
++group("icu") {
++  public_deps = [ ":icuuc", ":icui18n" ]
++}
+--- /dev/null
++++ b/flutter/third_party/json/BUILD.gn
+@@ -0,0 +1,7 @@
++config("json_config") {
++  include_dirs = [ "//flutter/third_party/json/include" ]
++}
++
++source_set("json") {
++  public_configs = [ ":json_config" ]
++}
+--- /dev/null
++++ b/flutter/third_party/libpng/BUILD.gn
+@@ -0,0 +1,12 @@
++config("libpng_config") {
++  include_dirs = [
++    "@PREFIX@/include/libpng16",
++  ]
++}
++
++source_set("libpng") {
++  public_configs = [ ":libpng_config" ]
++  libs = [
++      "png",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/libwebp/BUILD.gn
+@@ -0,0 +1,12 @@
++config("libwebp_config") {}
++
++source_set("libwebp") {
++  public_configs = [ ":libwebp_config" ]
++  libs = [
++      "webp",
++      "webpdecoder",
++      "webpdemux",
++      "webpmux",
++      "sharpyuv",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/rapidjson/BUILD.gn
+@@ -0,0 +1,5 @@
++config("rapidjson_config") {}
++
++source_set("rapidjson") {
++  public_configs = [ ":rapidjson_config" ]
++}
+--- /dev/null
++++ b/flutter/third_party/re2/BUILD.gn
+@@ -0,0 +1,8 @@
++config("re2_config") {}
++
++source_set("re2") {
++  public_configs = [ ":re2_config" ]
++  libs = [
++      "re2",
++  ]
++}
+--- /dev/null
++++ b/flutter/third_party/vulkan-deps/glslang/src/BUILD.gn
+@@ -0,0 +1,21 @@
++# conda-forge ships one shared libglslang.
++config("glslang_public_config") {
++  include_dirs = [ "@PREFIX@/include/glslang" ]
++  defines = [ "ENABLE_HLSL=1" ]
++}
++
++source_set("glslang_sources") {
++  public_configs = [ ":glslang_public_config" ]
++  libs = [
++    "glslang",
++    "glslang-default-resource-limits",
++    "SPIRV",
++    "SPIRV-Tools-opt",
++    "SPIRV-Tools",
++  ]
++}
++
++source_set("glslang") {
++  public_configs = [ ":glslang_public_config" ]
++  public_deps = [ ":glslang_sources" ]
++}
+--- /dev/null
++++ b/flutter/third_party/vulkan-deps/spirv-tools/src/BUILD.gn
+@@ -0,0 +1,22 @@
++config("spvtools_public_config") {
++  include_dirs = [ "@PREFIX@/include/spirv-tools" ]
++}
++
++source_set("spvtools_public_config_target") {
++  public_configs = [ ":spvtools_public_config" ]
++}
++
++source_set("spvtools") {
++  public_configs = [ ":spvtools_public_config" ]
++  libs = [ "SPIRV-Tools" ]
++}
++
++source_set("spvtools_val") {
++  public_configs = [ ":spvtools_public_config" ]
++  libs = [ "SPIRV-Tools" ]
++}
++
++source_set("spvtools_opt") {
++  public_configs = [ ":spvtools_public_config" ]
++  libs = [ "SPIRV-Tools-opt" ]
++}
+--- /dev/null
++++ b/flutter/third_party/vulkan-deps/vulkan-headers/src/BUILD.gn
+@@ -0,0 +1,5 @@
++config("vulkan_headers_config") {}
++
++source_set("vulkan_headers") {
++  public_configs = [ ":vulkan_headers_config" ]
++}
+--- /dev/null
++++ b/flutter/third_party/vulkan_memory_allocator/BUILD.gn
+@@ -0,0 +1,13 @@
++config("vulkan_memory_allocator_config") {
++  include_dirs = [ "//flutter/third_party/vulkan_memory_allocator/include" ]
++
++  # vk_mem_alloc.h is not nullability-annotated and has one unused local.
++  cflags = [
++    "-Wno-nullability-completeness",
++    "-Wno-unused-variable",
++  ]
++}
++
++source_set("vulkan_memory_allocator") {
++  public_configs = [ ":vulkan_memory_allocator_config" ]
++}
+--- /dev/null
++++ b/flutter/third_party/zlib/BUILD.gn
+@@ -0,0 +1,6 @@
++config("zlib_config") {}
++
++source_set("zlib") {
++  public_configs = [ ":zlib_config" ]
++  libs = [ "z" ]
++}

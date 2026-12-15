@@ -1,0 +1,12 @@
+# 3.1.70: pinned by Flutter 3.47 (engine/src/flutter/tools/activate_emsdk.py)
+# 5.0.3:  pinned by Pyodide 314.0 (Makefile.envs)
+# The LLVM major and the Binaryen version are (about) those each release checks for
+# (tools/shared.py, tools/building.py).
+emscripten_version: ["3.1.70", "5.0.3"]
+emscripten_rev:
+  - b53978ee3f540dc74761eba127aa7f1b8761a125
+  - 285c424dfa9e83b03cf8490c65ceadb7c45f28eb
+emscripten_llvm: ["20", "23"]
+emscripten_binaryen: ["121", "127"]
+zip_keys:
+  - [emscripten_version, emscripten_rev, emscripten_llvm, emscripten_binaryen]

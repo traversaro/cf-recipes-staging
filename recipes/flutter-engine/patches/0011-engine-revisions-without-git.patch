@@ -1,0 +1,44 @@
+Description: Take the engine revisions from DEPS instead of from git
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-20
+---
+Index: flutter-engine-3.47.5/flutter/tools/gn
+===================================================================
+--- flutter-engine-3.47.5.orig/flutter/tools/gn
++++ flutter-engine-3.47.5/flutter/tools/gn
+@@ -309,6 +309,13 @@ def setup_apple_sdks():
+   return sdks_gn_args
+ 
+ 
++# DEPS at the engine revision debian/README.source names.
++DEBIAN_ENGINE_REVISION = 'af7e796e161ae0bb1ff0758c71a7105418bd9ded'
++DEBIAN_SKIA_REVISION = '8df24be66531469e576a806749a0202ae26b8d08'
++DEBIAN_DART_REVISION = 'b530c21f7de367b94fb04787bfed9d8e989d75e8'
++DEBIAN_CONTENT_HASH = '0' * 40
++
++
+ def get_repository_version(repository):
+   'Returns the Git HEAD for the supplied repository path as a string.'
+   if not os.path.exists(repository):
+@@ -349,13 +357,12 @@ def get_content_hash():
+ def setup_git_versions():
+   revision_args = {}
+ 
+-  engine_path = os.path.join(SRC_ROOT, 'flutter')
+-  revision_args['engine_version'] = get_repository_version(engine_path)
+-  revision_args['content_hash'] = get_content_hash()
+-  skia_path = os.path.join(SRC_ROOT, 'flutter', 'third_party', 'skia')
+-  revision_args['skia_version'] = get_repository_version(skia_path)
+-
+-  revision_args['dart_version'] = get_repository_version(get_dart_path())
++  # No git metadata and no bin/ to hash, and the revisions only name
++  # sources in artifact URLs.
++  revision_args['engine_version'] = DEBIAN_ENGINE_REVISION
++  revision_args['content_hash'] = DEBIAN_CONTENT_HASH
++  revision_args['skia_version'] = DEBIAN_SKIA_REVISION
++  revision_args['dart_version'] = DEBIAN_DART_REVISION
+ 
+   return revision_args
+ 

@@ -1,0 +1,113 @@
+name: flutter
+
+# Flutter, its engine and the Emscripten toolchain, all from source.
+# The results are cached by recipe contents: a push only rebuilds what changed.
+on:
+  push:
+    branches: ["flutter", "flutter-*"]
+    paths:
+      - "recipes/flutter*/**"
+      - "recipes/emscripten/**"
+      - "recipes/binaryen/**"
+      - ".github/workflows/flutter.yml"
+      - ".github/actions/**"
+      - "scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RATTLER_BUILD_COLOR: "always"
+
+jobs:
+  emscripten:
+    name: emscripten ${{ matrix.emscripten }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        emscripten: ["3.1.70", "5.0.3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: emscripten-${{ matrix.emscripten }}-${{ hashFiles('recipes/emscripten/**', 'recipes/binaryen/**') }}
+      - name: Build Binaryen
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.emscripten == '5.0.3'
+        run: |
+          rattler-build build -r recipes/binaryen -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Build Emscripten
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python scripts/select_variant.py recipes/emscripten/variants.yaml emscripten_version=${{ matrix.emscripten }} > v.yaml
+          rattler-build build -r recipes/emscripten -m ci/pinning/conda_build_config.yaml -m v.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-emscripten-${{ matrix.emscripten }}
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  engine:
+    name: engine ${{ matrix.platform }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.platform == 'linux-aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux-64, linux-aarch64]
+        mode: [debug, profile, release]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: engine-${{ matrix.platform }}-${{ matrix.mode }}-${{ hashFiles('recipes/flutter-engine/**') }}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python scripts/select_variant.py recipes/flutter-engine/variants.yaml flutter_engine_mode=${{ matrix.mode }} > v.yaml
+          rattler-build build -r recipes/flutter-engine -m ci/pinning/conda_build_config.yaml -m v.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-engine-${{ matrix.platform }}-${{ matrix.mode }}
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  flutter:
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-engine-linux-64-*
+          path: ${{ env.OUT }}
+          merge-multiple: true
+      - name: Build
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          rattler-build build -r recipes/flutter -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-flutter
+          path: ${{ env.OUT }}/noarch/*.conda
+          if-no-files-found: error

@@ -1,0 +1,61 @@
+diff --git a/packages/flutter_tools/lib/src/cache.dart b/packages/flutter_tools/lib/src/cache.dart
+index ec17a55..6c65c78 100644
+--- a/packages/flutter_tools/lib/src/cache.dart
++++ b/packages/flutter_tools/lib/src/cache.dart
+@@ -784,12 +784,41 @@ class Cache {
+     return artifactsToUpdate;
+   }
+ 
++  /// In a conda environment the artifacts are conda packages, and nothing is
++  /// downloaded into the (possibly read-only) Flutter directory.
++  void _checkCondaPackages(Set<DevelopmentArtifact> requiredArtifacts) {
++    for (final artifact in requiredArtifacts) {
++      switch (artifact) {
++        case DevelopmentArtifact.universal:
++        case DevelopmentArtifact.informative:
++        case DevelopmentArtifact.linux:
++          continue;
++        case DevelopmentArtifact.web:
++          if (!getRoot().childDirectory('flutter_web_sdk').existsSync()) {
++            throwToolExit(
++              'Web support is in another package: run "conda install -c conda-forge '
++              'flutter-web-sdk" or "pixi add flutter-web-sdk".',
++            );
++          }
++        default:
++          throwToolExit(
++            'The conda-forge flutter package does not support the "${artifact.name}" target.',
++          );
++      }
++    }
++  }
++
+   /// Update the cache to contain all `requiredArtifacts`.
+   Future<void> updateAll(Set<DevelopmentArtifact> requiredArtifacts, {bool offline = false}) async {
+     if (!_lockEnabled) {
+       return;
+     }
+ 
++    if (_platform.environment['FLUTTER_CONDA_PACKAGE'] == 'true') {
++      _checkCondaPackages(requiredArtifacts);
++      return;
++    }
++
+     final List<ArtifactSet> artifactsToUpdate = await _collectArtifactsToUpdate(requiredArtifacts);
+ 
+     if (artifactsToUpdate.isEmpty) {
+diff --git a/packages/flutter_tools/lib/src/version.dart b/packages/flutter_tools/lib/src/version.dart
+index 16d1c25..aca74ed 100644
+--- a/packages/flutter_tools/lib/src/version.dart
++++ b/packages/flutter_tools/lib/src/version.dart
+@@ -329,6 +329,10 @@ abstract class FlutterVersion {
+   /// This function must run while [Cache.lock] is acquired because it reads and
+   /// writes shared cache files.
+   Future<void> checkFlutterVersionFreshness() async {
++    // The package manager takes care of the updates.
++    if (globals.platform.environment['FLUTTER_CONDA_PACKAGE'] == 'true') {
++      return;
++    }
+     // Don't perform update checks if we're not on an official channel.
+     if (!kOfficialChannels.contains(channel)) {
+       return;

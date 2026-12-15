@@ -1,0 +1,55 @@
+schema_version: 1
+
+# binaryen-feedstock at the version Emscripten 5.0.3 expects
+context:
+  version: "127"
+
+package:
+  name: binaryen
+  version: ${{ version }}
+
+source:
+  git: https://github.com/WebAssembly/binaryen.git
+  rev: 2340f7c3b0597ca33fc12e4a397de4141dd1608b  # version_127
+  depth: 1
+
+build:
+  number: 0
+  script:
+    - cmake ${CMAKE_ARGS} -G Ninja -B build -S .
+      -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_INSTALL_PREFIX="${PREFIX}"
+      -DCMAKE_INSTALL_LIBDIR=lib
+      -DBUILD_SHARED_LIBS=ON
+      -DBUILD_TESTS=OFF
+      -DENABLE_WERROR=OFF
+    - cmake --build build --parallel ${CPU_COUNT}
+    - cmake --install build
+
+requirements:
+  build:
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ stdlib('c') }}
+    - cmake
+    - ninja
+
+tests:
+  - script:
+      - wasm-opt --version
+      - wasm-as --help
+      - wasm-emscripten-finalize --help
+      - wasm2js --help
+      - wasm-metadce --help
+
+about:
+  homepage: https://github.com/WebAssembly/binaryen
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: Compiler infrastructure and toolchain library for WebAssembly, in C++
+
+extra:
+  recipe-maintainers:
+    - jakirkham
+    - wolfv
+    - martinRenou

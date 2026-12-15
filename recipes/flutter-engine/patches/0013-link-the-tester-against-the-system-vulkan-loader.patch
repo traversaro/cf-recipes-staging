@@ -1,0 +1,28 @@
+Description: Link flutter_tester against the system Vulkan loader, SwiftShader is not packaged
+Origin: vendor
+Forwarded: not-needed
+
+--- a/flutter/shell/testing/BUILD.gn
++++ b/flutter/shell/testing/BUILD.gn
+@@ -91,11 +91,20 @@ template("tester") {
+   }
+ }
+ 
++# The Vulkan entry points came from SwiftShader, which is not in the source
++# package; take them from the system loader instead.
++config("tester_vulkan_library") {
++  libs = [ "vulkan" ]
++}
++
+ tester("flutter_tester") {
+   output_name = "flutter_tester"
+ 
+   if (impeller_supports_rendering) {
+-    configs = [ ":tester_gpu_configuration_config" ]
++    configs = [
++      ":tester_gpu_configuration_config",
++      ":tester_vulkan_library",
++    ]
+     sources = [ "tester_context_vk_factory.cc" ]
+     if (shell_enable_metal) {
+       sources += [ "tester_context_mtl_factory.mm" ]

@@ -1,0 +1,16 @@
+Description: Ask make_version.py for the SDK version without consulting git
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/flutter/third_party/dart/utils/BUILD.gn
++++ b/flutter/third_party/dart/utils/BUILD.gn
+@@ -95,5 +95,6 @@
+ # Does not write to the file if the content is unchanged.
+ generated_file("git_version") {
+   outputs = [ "$target_gen_dir/git_version" ]
+-  contents = exec_script("../tools/make_version.py", [], "trim string")
++  # No git metadata to take a suffix from.
++  contents = exec_script("../tools/make_version.py", ["--no-git-hash"], "trim string")
+ }
