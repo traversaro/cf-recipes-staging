@@ -150,6 +150,11 @@ outputs:
     inherit:
       from: livekit-libwebrtc-build
       run_exports: false
+    build:
+      files:
+        - lib/liblivekit-webrtc.so
+        - lib/liblivekit-webrtc.dylib
+        - lib/livekit-libwebrtc/**
     requirements:
       run:
         - ${{ pin_subpackage("livekit-libwebrtc" ~ milestone, exact=True) }}
