@@ -22,12 +22,24 @@ python = "3.13.*"
 EOF
 pixi install
 P=$PWD/.pixi/envs/default
-cd "$P"/etc/conda/test-files/livekit/1
+if [[ -d "$P"/etc/conda/test-files/livekit/1 ]]; then
+  cd "$P"/etc/conda/test-files/livekit/1
+else  # the current package has no tests
+  git clone --depth 1 -b rtc-v1.3.0 https://github.com/livekit/python-sdks src
+  mkdir t && cp -r src/pyproject.toml src/tests t/ && mkdir t/livekit-rtc && cp -r src/livekit-rtc/tests t/livekit-rtc/
+  cp ../recipes/livekit/tests/with_livekit_server.py t/tests/
+  cd t
+fi
+pixi list --manifest-path "$P/../../../pixi.toml" livekit
 run() { pixi run --manifest-path "$P/../../../pixi.toml" "$@"; }
 for k in 1 2 3; do
   echo "##### metadata test $k"
   run python tests/with_livekit_server.py pytest -v -s --timeout=120 -o log_cli=true -o log_cli_level=DEBUG \
     tests/rtc/test_e2e.py -k "video_frame_metadata or reconnect" 2>&1 | cut -c1-600 | tail -250
+done
+echo "##### all"
+for k in 1 2; do
+  run python tests/with_livekit_server.py pytest -v -s --timeout=200 tests/rtc livekit-rtc/tests 2>&1 | cut -c1-300 | tail -120
 done
 echo "##### lldb"
 cat > run.lldb <<'EOF'

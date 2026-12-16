@@ -96,3 +96,19 @@ jobs:
         timeout-minutes: 40
         shell: bash
         run: bash scripts/debug_osx64.sh
+
+  # temporary: the same tests with the current conda-forge package
+  baseline:
+    needs: server
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-livekit-server-osx-64
+          path: ${{ env.OUT }}
+          merge-multiple: true
+      - shell: bash
+        run: bash scripts/debug_osx64.sh
