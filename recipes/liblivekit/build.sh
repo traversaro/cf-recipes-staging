@@ -3,6 +3,13 @@ set -euxo pipefail
 
 cp lfs/welcome.wav data/
 
+if [[ "${target_platform}" == linux-* ]]; then
+  # The activation script of Rust selects GCC
+  target="${CARGO_BUILD_TARGET//-/_}"
+  export "CC_${target}=${CLANG}" "CXX_${target}=${CXX}" "CARGO_TARGET_${target^^}_LINKER=${CLANG}"
+  export CC="${CLANG}"
+fi
+
 export LK_CUSTOM_WEBRTC="${SRC_DIR}/libwebrtc"
 bash "${RECIPE_DIR}/build_webrtc.sh" "${SRC_DIR}/webrtc" "${LK_CUSTOM_WEBRTC}"
 
@@ -11,12 +18,6 @@ export LIBCLANG_PATH="${BUILD_PREFIX}/lib"
 export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${CONDA_BUILD_SYSROOT}"
 # the bundled copy, see patches/rust-0002
 find client-sdk-rust/soxr-sys/src -name '*.[ch]' -delete
-if [[ "${target_platform}" == linux-* ]]; then
-  # The activation script of Rust selects GCC
-  target="${CARGO_BUILD_TARGET//-/_}"
-  export "CC_${target}=${CLANG}" "CXX_${target}=${CXX}" "CARGO_TARGET_${target^^}_LINKER=${CLANG}"
-  export CC="${CLANG}"
-fi
 
 run_tests=OFF
 [[ "${build_platform}" == "${target_platform}" ]] && run_tests=ON
