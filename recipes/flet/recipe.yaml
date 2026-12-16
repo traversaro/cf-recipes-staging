@@ -65,11 +65,11 @@ tests:
       recipe:
         - tests/test_no_pip_install.py
   # Upstream's test suite. Not run: the tests of the extensions (other packages), and
-  # those that compare the icons with the Dart sources
+  # those that compare the icons with the Dart sources and with files of the website
   - script:
       - python -m pytest flet-src/sdk/python/packages/flet/tests -p no:cacheprovider
         --ignore=flet-src/sdk/python/packages/flet/tests/extensions
-        -k "not dart_list and not published_name"
+        -k "not dart_list and not published_name and not docs_codepoints"
     requirements:
       run:
         - pytest >=7.2
