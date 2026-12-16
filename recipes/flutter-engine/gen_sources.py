@@ -22,6 +22,12 @@ flutter/third_party/vulkan-deps
 flutter/third_party/wuffs
 """.split()
 # Everything is compiled to WASM with the bundled copies, there is no system library
+# Only for the tests of the native engine
+TESTS = """
+flutter/third_party/dart/third_party/pkg/native
+flutter/third_party/dart/third_party/pkg/protobuf
+flutter/third_party/dart/third_party/pkg/vector_math
+""".split()
 WEB = """
 flutter/third_party/inja
 flutter/third_party/json
@@ -59,6 +65,8 @@ deps = load(open(f"{root}/DEPS").read())["deps"]
 if kind == "web":
     unused = ("boringssl/src", "gtest-parallel", "perfetto/src")
     COMMON = [p for p in COMMON if not p.endswith(unused)] + WEB
+else:
+    COMMON += TESTS
 # vulkan-deps has submodules (SPIRV-Cross, glslang, ...), that rattler-build fetches too
 for path in sorted(COMMON, key=lambda p: (p.count("/"), p)):
     d = deps["engine/src/" + path]

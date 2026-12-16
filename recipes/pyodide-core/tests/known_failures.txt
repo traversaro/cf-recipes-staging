@@ -17,3 +17,6 @@ src/tests/test_stdlib_fixes.py::test_zipimport_traceback
 src/tests/test_stdlib_fixes.py::test_zipimport_check_non_stdlib
 # - times out
 src/tests/test_python_socket.py::test_socket_shutdown_non_nodesock
+# - a relative fetch() is an error that ends the Node.js session, and the tests after it
+src/tests/test_jsproxy.py::test_import_invocation
+src/tests/test_jsproxy.py::test_import_bind

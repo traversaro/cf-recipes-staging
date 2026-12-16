@@ -61,6 +61,14 @@ source:
     rev: be0b1531c445a185d3e93887b8d0355fc766c314
     depth: 1
     target_directory: engine/src/flutter/third_party/dart/third_party/pkg/core
+  - git: https://dart.googlesource.com/native.git
+    rev: d51c53334486af69435b0b45c4bdfe303a830170
+    depth: 1
+    target_directory: engine/src/flutter/third_party/dart/third_party/pkg/native
+  - git: https://dart.googlesource.com/protobuf.git
+    rev: 84079e8b8531309e06ba7276b1c28bdca9210ad6
+    depth: 1
+    target_directory: engine/src/flutter/third_party/dart/third_party/pkg/protobuf
   - git: https://dart.googlesource.com/test.git
     rev: bd92e633e7f05edc3301865bdc00d1ae181cb1f1
     depth: 1
@@ -69,6 +77,10 @@ source:
     rev: 7fec8be9af0cd0367d03dbec29b66b3f46565720
     depth: 1
     target_directory: engine/src/flutter/third_party/dart/third_party/pkg/tools
+  - git: https://dart.googlesource.com/external/github.com/google/vector_math.dart.git
+    rev: cf3b5db7340d317dd3489e5a35434b408020a852
+    depth: 1
+    target_directory: engine/src/flutter/third_party/dart/third_party/pkg/vector_math
 
 build:
   number: 0
