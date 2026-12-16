@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   RATTLER_BUILD_ENABLE_GITHUB_INTEGRATION: "true"
@@ -27,11 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux-64, os: ubuntu-latest }
-          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
-          - { platform: osx-arm64, os: macos-15 }
           - { platform: osx-64, os: macos-15-intel }
-          - { platform: win-64, os: windows-2025 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -53,55 +50,17 @@ jobs:
           path: ${{ env.OUT }}/*/*.conda
           if-no-files-found: error
 
-  # The Python SDK (recipes/livekit) and the C++ SDK (recipes/liblivekit), tested with
-  # the server of this run. Each compiles its own WebRTC, about 2300 C++ files.
-  sdk:
+  # temporary: compare our package with the current one on osx-64
+  compare:
     needs: server
-    if: ${{ !cancelled() }}
-    name: ${{ matrix.recipe }} (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 350
+    name: ${{ matrix.package }} ${{ matrix.n }}
+    runs-on: macos-15-intel
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { recipe: livekit, platform: osx-64, os: macos-15-intel }
-          - { recipe: liblivekit, platform: linux-64, os: ubuntu-latest }
-          - { recipe: liblivekit, platform: linux-aarch64, os: ubuntu-24.04-arm }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: conda-livekit-server-${{ matrix.platform }}
-          path: ${{ env.OUT }}
-          merge-multiple: true
-      - name: Build
-        shell: bash
-        run: |
-          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
-          scripts/build_with_retry.sh -r recipes/${{ matrix.recipe }} -m ci/pinning/conda_build_config.yaml \
-            -m recipes/${{ matrix.recipe }}/variants.yaml -c conda-forge --output-dir "$OUT" ${{ matrix.platform == 'osx-64' && '--test skip' || '' }}
-      - name: Check package contents (no file in two packages)
-        shell: bash
-        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: conda-${{ matrix.recipe }}-${{ matrix.platform }}
-          path: ${{ env.OUT }}/*/*livekit-1*.conda
-          if-no-files-found: error
-      # temporary: look for the crash on osx-64
-      - name: Debug
-        if: matrix.platform == 'osx-64'
-        timeout-minutes: 40
-        shell: bash
-        run: bash scripts/debug_osx64.sh
-
-  # temporary: the same tests with the current conda-forge package
-  baseline:
-    needs: server
-    runs-on: macos-15-intel
-    timeout-minutes: 60
+        package: [ours, current]
+        n: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -110,5 +69,12 @@ jobs:
           pattern: conda-livekit-server-osx-64
           path: ${{ env.OUT }}
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        if: matrix.package == 'ours'
+        with:
+          name: conda-livekit-osx-64
+          path: ${{ env.OUT }}
+          run-id: 49893459687
+          github-token: ${{ github.token }}
       - shell: bash
         run: bash scripts/debug_osx64.sh

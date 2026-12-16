@@ -18,7 +18,7 @@ matplotlib-base = "*"
 pytest = "*"
 pytest-asyncio = "*"
 pytest-timeout = "*"
-python = "3.13.*"
+python = "3.14.*"
 EOF
 pixi install
 P=$PWD/.pixi/envs/default
@@ -32,23 +32,26 @@ else  # the current package has no tests
 fi
 pixi list --manifest-path "$P/../../../pixi.toml" livekit
 run() { pixi run --manifest-path "$P/../../../pixi.toml" "$@"; }
-for k in 1 2 3; do
-  echo "##### metadata test $k"
-  run python tests/with_livekit_server.py pytest -v -s --timeout=120 -o log_cli=true -o log_cli_level=DEBUG \
-    tests/rtc/test_e2e.py -k "video_frame_metadata or reconnect" 2>&1 | cut -c1-600 | tail -250
+set +x
+export PYTHONFAULTHANDLER=1 LK_LOG=1
+tests=(
+  "tests/rtc/test_e2e.py::test_video_frame_metadata"
+  "tests/rtc/test_e2e.py::test_full_reconnect_preserves_local_publication_object"
+  "livekit-rtc/tests/test_e2ee_per_participant.py"
+  "livekit-rtc/tests/test_e2ee_shared_key.py"
+  "livekit-rtc/tests/test_change_video_quality.py"
+)
+mkdir -p /tmp/logs
+for k in $(seq 1 12); do
+  for t in "${tests[@]}"; do
+    n=$(basename "$t" | tr ':' '_'); log=/tmp/logs/$n.$k
+    run python tests/with_livekit_server.py pytest -v -s --timeout=120 "$t" > "$log" 2>&1
+    echo "RESULT $n $k status=$? $(grep -oE '[0-9]+ (passed|failed).*s' "$log" | tail -1) $(grep -m1 'Check failed' "$log")"
+  done
+  uptime
 done
-echo "##### all"
-for k in 1 2; do
-  run python tests/with_livekit_server.py pytest -v -s --timeout=200 tests/rtc livekit-rtc/tests 2>&1 | cut -c1-300 | tail -120
+for log in /tmp/logs/*; do
+  if grep -qE " failed|Fatal|Check failed" "$log"; then
+    echo "##### $log"; grep -vE "duplicate codecs|_pytest|pluggy|asyncio/" "$log" | cut -c1-330 | tail -90
+  fi
 done
-echo "##### lldb"
-cat > run.lldb <<'EOF'
-process handle SIGPIPE -n false -p true -s false
-run
-thread backtrace
-thread backtrace all
-quit 1
-EOF
-run python tests/with_livekit_server.py lldb --batch -s run.lldb -- "$P/bin/python" -m pytest -v -s --timeout=200 \
-  tests/rtc/test_e2e.py livekit-rtc/tests/test_e2ee_per_participant.py 2>&1 | cut -c1-400 | tail -600
-ls -la ~/Library/Logs/DiagnosticReports/ || true
