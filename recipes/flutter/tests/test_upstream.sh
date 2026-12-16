@@ -12,7 +12,10 @@ failed=()
 
 # The tests of flutter_tools are not in the package
 cp -R "${here}/packages/." "${sdk}/packages/"
-# flutter_web_plugins has tests for a browser only
+# used by a test of the framework
+cp -R "${here}/examples" "${sdk}/"
+# for a browser, as all of flutter_web_plugins
+rm -r "${sdk}/packages/flutter_driver/test/src/web_tests"
 for p in flutter flutter_test flutter_localizations flutter_driver; do
   echo "=== ${p}"
   (cd "${sdk}/packages/${p}" && "${flutter}" test --no-pub --reporter=failures-only) \
