@@ -102,7 +102,7 @@ outputs:
         - llvm-tools
         - gn
         - ninja
-        - pkg-config
+        - pkgconf
         - python >=3.11
       host:
         - aom

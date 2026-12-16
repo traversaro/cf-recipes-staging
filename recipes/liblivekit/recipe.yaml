@@ -55,7 +55,7 @@ requirements:
     - libclang
     - libprotobuf
     - ninja
-    - pkg-config
+    - pkgconf
     # upstream integration tests
     - if: build_platform == target_platform
       then:
