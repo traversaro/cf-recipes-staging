@@ -1,0 +1,195 @@
+Description: Use the system Abseil and shaderc
+ In the secondary source tree, that GN reads when the directory of the library
+ has no BUILD.gn. build.sh links the headers, and those of inja, nlohmann_json
+ and VulkanMemoryAllocator, which need no change in the GN files.
+
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/BUILD.gn	2026-12-15 22:13:26.430086558 +0100
+@@ -0,0 +1,19 @@
++import("//build/config/linux/pkg_config.gni")
++
++# The shared libraries of the system. The linker drops those that are not needed.
++pkg_config("system_abseil") {
++  packages = [
++    "absl_flags",
++    "absl_flags_parse",
++    "absl_flat_hash_map",
++    "absl_flat_hash_set",
++    "absl_int128",
++    "absl_log",
++    "absl_log_initialize",
++    "absl_status",
++    "absl_statusor",
++    "absl_strings",
++    "absl_symbolize",
++    "absl_vlog_is_on",
++  ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/base/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/base/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/base/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/base/BUILD.gn	2026-12-15 22:13:26.430158884 +0100
+@@ -0,0 +1,3 @@
++source_set("no_destructor") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/container/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/container/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/container/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/container/BUILD.gn	2026-12-15 22:13:26.430188584 +0100
+@@ -0,0 +1,7 @@
++source_set("flat_hash_map") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
++
++source_set("flat_hash_set") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/debugging/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/debugging/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/debugging/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/debugging/BUILD.gn	2026-12-15 22:13:26.430218859 +0100
+@@ -0,0 +1,3 @@
++source_set("symbolize") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/flags/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/flags/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/flags/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/flags/BUILD.gn	2026-12-15 22:13:26.430256057 +0100
+@@ -0,0 +1,7 @@
++source_set("flag") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
++
++source_set("parse") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/log/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/log/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/log/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/log/BUILD.gn	2026-12-15 22:13:26.430287110 +0100
+@@ -0,0 +1,11 @@
++source_set("initialize") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
++
++source_set("log") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
++
++source_set("vlog_is_on") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/numeric/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/numeric/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/numeric/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/numeric/BUILD.gn	2026-12-15 22:13:26.430329745 +0100
+@@ -0,0 +1,3 @@
++source_set("int128") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/status/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/status/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/status/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/status/BUILD.gn	2026-12-15 22:13:26.430360086 +0100
+@@ -0,0 +1,7 @@
++source_set("status") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
++
++source_set("statusor") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/abseil-cpp/absl/strings/BUILD.gn b/flutter/build/secondary/third_party/abseil-cpp/absl/strings/BUILD.gn
+--- a/flutter/build/secondary/third_party/abseil-cpp/absl/strings/BUILD.gn	1970-01-01 01:00:00.000000000 +0100
++++ b/flutter/build/secondary/third_party/abseil-cpp/absl/strings/BUILD.gn	2026-12-15 22:13:26.430393760 +0100
+@@ -0,0 +1,3 @@
++source_set("strings") {
++  public_configs = [ "//third_party/abseil-cpp:system_abseil" ]
++}
+diff -ruN a/flutter/build/secondary/third_party/shaderc_flutter/BUILD.gn b/flutter/build/secondary/third_party/shaderc_flutter/BUILD.gn
+--- a/flutter/build/secondary/third_party/shaderc_flutter/BUILD.gn	2026-12-15 22:13:26.415341217 +0100
++++ b/flutter/build/secondary/third_party/shaderc_flutter/BUILD.gn	2026-12-15 22:13:26.418227596 +0100
+@@ -1,85 +1,4 @@
+-# Copyright 2013 The Flutter Authors. All rights reserved.
+-# Use of this source code is governed by a BSD-style license that can be
+-# found in the LICENSE file.
+-
+-shaderc_base = "//flutter/third_party/shaderc"
+-
+-config("shaderc_util_config") {
+-  include_dirs = [ "$shaderc_base/libshaderc_util/include/" ]
+-}
+-
+-source_set("shaderc_util_flutter") {
+-  public_configs = [ ":shaderc_util_config" ]
+-
+-  configs += [
+-    "//flutter/third_party/vulkan-deps/spirv-tools/src:spvtools_public_config",
+-  ]
+-
+-  public_deps = [
+-    "//flutter/third_party/vulkan-deps/glslang/src:glslang_sources",
+-    "//flutter/third_party/vulkan-deps/spirv-tools/src:spvtools",
+-  ]
+-
+-  defines = [ "ENABLE_HLSL=1" ]
+-
+-  if (is_clang) {
+-    cflags_cc = [
+-      "-Wno-deprecated-copy",
+-      "-Wno-unknown-warning-option",
+-    ]
+-  }
+-
+-  sources = [
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/counting_includer.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/exceptions.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/file_finder.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/format.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/io_shaderc.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/message.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/mutex.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/resources.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/spirv_tools_wrapper.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/string_piece.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/universal_unistd.h",
+-    "$shaderc_base/libshaderc_util/include/libshaderc_util/version_profile.h",
+-    "$shaderc_base/libshaderc_util/src/compiler.cc",
+-    "$shaderc_base/libshaderc_util/src/file_finder.cc",
+-    "$shaderc_base/libshaderc_util/src/io_shaderc.cc",
+-    "$shaderc_base/libshaderc_util/src/message.cc",
+-    "$shaderc_base/libshaderc_util/src/resources.cc",
+-    "$shaderc_base/libshaderc_util/src/shader_stage.cc",
+-    "$shaderc_base/libshaderc_util/src/spirv_tools_wrapper.cc",
+-    "$shaderc_base/libshaderc_util/src/version_profile.cc",
+-  ]
+-}
+-
+-config("shaderc_config") {
+-  include_dirs = [ "$shaderc_base/libshaderc/include/" ]
+-}
+-
++# The shared library of the system
+ source_set("shaderc_flutter") {
+-  defines = [ "SHADERC_IMPLEMENTATION" ]
+-
+-  public_configs = [ ":shaderc_config" ]
+-
+-  configs += [
+-    "//flutter/third_party/vulkan-deps/spirv-tools/src:spvtools_public_config",
+-  ]
+-
+-  deps = [ ":shaderc_util_flutter" ]
+-
+-  public_deps = [
+-    "//flutter/third_party/vulkan-deps/glslang/src:glslang_sources",
+-    "//flutter/third_party/vulkan-deps/spirv-tools/src:spvtools",
+-  ]
+-
+-  sources = [
+-    "$shaderc_base/libshaderc/include/shaderc/env.h",
+-    "$shaderc_base/libshaderc/include/shaderc/shaderc.h",
+-    "$shaderc_base/libshaderc/include/shaderc/shaderc.hpp",
+-    "$shaderc_base/libshaderc/include/shaderc/status.h",
+-    "$shaderc_base/libshaderc/include/shaderc/visibility.h",
+-    "$shaderc_base/libshaderc/src/shaderc.cc",
+-    "$shaderc_base/libshaderc/src/shaderc_private.h",
+-  ]
++  libs = [ "shaderc" ]
+ }

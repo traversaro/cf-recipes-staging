@@ -1,0 +1,8 @@
+# One package per mode; separate CI jobs on conda-forge
+flutter_engine_mode:
+  - debug
+  - profile
+  - release
+# gn is told to use this glibc through the sysroot package
+c_stdlib_version:
+  - "2.28"

@@ -1,0 +1,79 @@
+schema_version: 1
+
+# emscripten-feedstock, converted to v1 and parametrised on the version.
+# Everything comes from conda-forge (LLVM, Binaryen, Node.js), not from the
+# emsdk, whose LLVM and Binaryen are prebuilt by the Emscripten project.
+
+package:
+  name: emscripten
+  version: ${{ emscripten_version }}
+
+source:
+  git: https://github.com/emscripten-core/emscripten.git
+  rev: ${{ emscripten_rev }}
+  depth: 1
+  patches:
+    - if: emscripten_version == "3.1.70"
+      then: patches/3.1.70-default-features-of-the-LLVM-20-release.patch
+    # new warnings of the LLVM 23 release (5.0.3 was tested with a snapshot)
+    - if: emscripten_version == "5.0.3"
+      then: patches/5.0.3-no-Werror-for-the-system-libraries.patch
+
+build:
+  number: 0
+  script: build.sh
+  dynamic_linking:
+    # npm packages with their own binaries (closure compiler)
+    binary_relocation: false
+    missing_dso_allowlist: ["**"]
+
+requirements:
+  build:
+    - git
+    - nodejs >=20
+    - python >=3.11
+  host:
+    - python >=3.11
+    - binaryen ${{ emscripten_binaryen }}.*
+    - clang ${{ emscripten_llvm }}.*
+    - clangxx ${{ emscripten_llvm }}.*
+    - lld ${{ emscripten_llvm }}.*
+    - llvm-tools ${{ emscripten_llvm }}.*
+  run:
+    - python
+    - nodejs >=20
+    - binaryen ${{ emscripten_binaryen }}.*
+    - clang ${{ emscripten_llvm }}.*
+    - clangxx ${{ emscripten_llvm }}.*
+    - lld ${{ emscripten_llvm }}.*
+    - llvm-tools ${{ emscripten_llvm }}.*
+  ignore_run_exports:
+    by_name:
+      - python
+      - nodejs
+      - python_abi
+
+tests:
+  - script:
+      - emcc --version | grep -F "${{ emscripten_version }}"
+      - export EM_CACHE=$PWD/cache
+      - emcc -O2 testfile.c -o a.out.js
+      - node a.out.js | grep "hello from wasm"
+      - em++ -O2 -fwasm-exceptions testfile.cpp -o b.out.js
+      - node b.out.js | grep "caught 42"
+    files:
+      recipe:
+        - testfile.c
+        - testfile.cpp
+
+about:
+  homepage: https://emscripten.org/
+  license: MIT OR NCSA
+  license_file: LICENSE
+  summary: Emscripten compiles C and C++ to WebAssembly using LLVM and Binaryen
+  repository: https://github.com/emscripten-core/emscripten
+
+extra:
+  recipe-maintainers:
+    - wolfv
+    - h-vetinari

@@ -1,0 +1,20 @@
+Description: Do not run the gn include check
+Origin: vendor
+Forwarded: not-needed
+
+The gn that generate-ninja ships since 2026-11-03 rejects a public header that
+includes a header from a private dependency, which upstream's tree triggers in
+several places.  The check is a lint pass, not something the build needs.
+
+diff --git a/flutter/tools/gn b/flutter/tools/gn
+index 7a2b89e6..bf2f3125 100755
+--- a/flutter/tools/gn
++++ b/flutter/tools/gn
+@@ -1326,7 +1326,6 @@ def main(argv):
+   command = [
+       '%s/flutter/third_party/gn/gn%s' % (SRC_ROOT, exe),
+       'gen',
+-      '--check',
+       '--export-compile-commands',
+   ]
+ 

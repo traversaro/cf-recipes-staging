@@ -1,0 +1,19 @@
+Description: Stop mapping an icudtl.dat the system ICU does not carry
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/flutter/common/settings.h
++++ b/flutter/common/settings.h
+@@ -329,7 +329,9 @@
+   // switch because it is intended to be decided during build time, not runtime.
+   // Some companies apply source modification here because their build system
+   // brings its own ICU data files.
+-  bool icu_initialization_required = true;
++  // System ICU keeps its data inside libicudata, so there is no icudtl.dat
++  // to map and fml::icu aborts on the missing file.
++  bool icu_initialization_required = false;
+   std::string icu_data_path;
+   MappingCallback icu_mapper;
+ 

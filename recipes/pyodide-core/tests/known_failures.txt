@@ -1,0 +1,22 @@
+# Tests that also fail with the official release (pyodide.org, 314.0.7) outside of
+# Pyodide's own build tree. Everything else has to pass.
+# - need test-only packages (test-dummy, test-fpcast) or the pyodide.js.map file
+src/tests/test_package_loading.py::test_load_package_mixed_case
+src/tests/test_package_loading.py::test_install_mixed_case_micropip
+src/tests/test_package_loading.py::test_unvendoring
+src/tests/test_package_loading.py::test_normalized_name
+src/tests/test_package_loading.py::test_micropip_list_pyodide_package
+src/tests/test_package_loading.py::test_micropip_list_loaded_from_js
+src/tests/test_package_loading.py::test_micropip_install_non_normalized_package
+src/tests/test_package_loading.py::test_package_cache_dir
+src/tests/test_stack_switching.py::test_syncify_getset
+src/tests/test_streams.py::test_get_terminal_size_node
+# - expect the standard library as .py files, releases have .pyc
+src/tests/test_pyodide.py::test_fatal_error
+src/tests/test_stdlib_fixes.py::test_zipimport_traceback
+src/tests/test_stdlib_fixes.py::test_zipimport_check_non_stdlib
+# - times out
+src/tests/test_python_socket.py::test_socket_shutdown_non_nodesock
+# - a relative fetch() is an error that ends the Node.js session, and the tests after it
+src/tests/test_jsproxy.py::test_import_invocation
+src/tests/test_jsproxy.py::test_import_bind

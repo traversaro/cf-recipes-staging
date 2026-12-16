@@ -1,0 +1,73 @@
+Description: Compare the pixels of PNG images, not the compressed data
+ The engine is linked to the zlib of conda-forge, not to the one of Chromium.
+
+diff -ruN a/flutter/testing/dart/codec_test.dart b/flutter/testing/dart/codec_test.dart
+--- a/flutter/testing/dart/codec_test.dart	2026-12-16 03:24:59.814681548 +0100
++++ b/flutter/testing/dart/codec_test.dart	2026-12-16 03:24:59.841146573 +0100
+@@ -11,6 +11,13 @@
+ 
+ import 'impeller_enabled.dart';
+ 
++// The compressed data depend on the version of zlib: compare the pixels.
++Future<Uint8List> _pixels(Uint8List png) async {
++  final ui.Codec codec = await ui.instantiateImageCodec(png);
++  final ui.Image image = (await codec.getNextFrame()).image;
++  return (await image.toByteData())!.buffer.asUint8List();
++}
++
+ void main() {
+   test('Animation metadata', () async {
+     Uint8List data = await _getSkiaResource('alphabetAnim.gif').readAsBytes();
+@@ -170,7 +177,7 @@
+       path.join('flutter', 'lib', 'ui', 'fixtures', fileName),
+     ).readAsBytesSync();
+ 
+-    expect(imageData.buffer.asUint8List(), goldenData);
++    expect(await _pixels(imageData.buffer.asUint8List()), await _pixels(goldenData));
+   });
+ 
+   test('Animated webp can reuse across multiple frames', () async {
+@@ -198,7 +205,7 @@
+       path.join('flutter', 'lib', 'ui', 'fixtures', fileName),
+     ).readAsBytesSync();
+ 
+-    expect(imageData.buffer.asUint8List(), goldenData);
++    expect(await _pixels(imageData.buffer.asUint8List()), await _pixels(goldenData));
+   });
+ 
+   test('Animated apng can reuse pre-pre-frame', () async {
+@@ -225,7 +232,7 @@
+           path.join('flutter', 'lib', 'ui', 'fixtures', fileName),
+         ).readAsBytesSync();
+ 
+-        expect(imageData.buffer.asUint8List(), goldenData);
++        expect(await _pixels(imageData.buffer.asUint8List()), await _pixels(goldenData));
+       }
+     }
+     codec.dispose();
+diff -ruN a/flutter/testing/dart/encoding_test.dart b/flutter/testing/dart/encoding_test.dart
+--- a/flutter/testing/dart/encoding_test.dart	2026-12-16 03:24:59.819827843 +0100
++++ b/flutter/testing/dart/encoding_test.dart	2026-12-16 03:24:59.843501609 +0100
+@@ -18,6 +18,12 @@
+ const Color _kBlack = Color.fromRGBO(0, 0, 0, 1.0);
+ const Color _kGreen = Color.fromRGBO(0, 255, 0, 1.0);
+ 
++Future<Uint8List> _pixels(Uint8List png) async {
++  final Codec codec = await instantiateImageCodec(png);
++  final Image image = (await codec.getNextFrame()).image;
++  return (await image.toByteData())!.buffer.asUint8List();
++}
++
+ void main() {
+   test('decodeImageFromPixels float32', () async {
+     if (impellerEnabled) {
+@@ -115,7 +121,8 @@
+     final Image image = await Square4x4Image.image;
+     final ByteData data = (await image.toByteData(format: ImageByteFormat.png))!;
+     final List<int> expected = await readFile('square.png');
+-    expect(Uint8List.view(data.buffer), expected);
++    // The compressed data depend on the version of zlib: compare the pixels.
++    expect(await _pixels(Uint8List.view(data.buffer)), await _pixels(Uint8List.fromList(expected)));
+   });
+ 
+   test('Image.toByteData ExtendedRGBA128', () async {

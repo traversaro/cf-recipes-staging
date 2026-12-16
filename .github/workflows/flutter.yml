@@ -1,0 +1,343 @@
+name: flutter
+
+# Flutter, its engine, Pyodide and the Emscripten toolchain, all from source; then
+# the flet packages built with them.
+# The results are cached by recipe contents: a push only rebuilds what changed.
+on:
+  push:
+    branches: ["flutter", "flutter-*"]
+    paths:
+      - "recipes/flutter*/**"
+      - "recipes/emscripten/**"
+      - "recipes/binaryen/**"
+      - "recipes/pyodide-core/**"
+      - "recipes/flet*/**"
+      - ".github/workflows/flutter.yml"
+      - ".github/actions/**"
+      - "scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RATTLER_BUILD_COLOR: "always"
+  FLET_VERSION: "1.1.4"
+
+jobs:
+  emscripten:
+    name: emscripten ${{ matrix.emscripten }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        emscripten: ["3.1.70", "5.0.3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: emscripten-${{ matrix.emscripten }}-${{ hashFiles('recipes/emscripten/**', 'recipes/binaryen/**') }}
+      - name: Build Binaryen
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.emscripten == '5.0.3'
+        run: |
+          rattler-build build -r recipes/binaryen -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - name: Build Emscripten
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python scripts/select_variant.py recipes/emscripten/variants.yaml emscripten_version=${{ matrix.emscripten }} > v.yaml
+          scripts/build_with_retry.sh -r recipes/emscripten -m ci/pinning/conda_build_config.yaml -m v.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-emscripten-${{ matrix.emscripten }}
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  engine:
+    name: engine ${{ matrix.platform }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.platform == 'linux-aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux-64, linux-aarch64]
+        mode: [debug, profile, release]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: engine-${{ matrix.platform }}-${{ matrix.mode }}-${{ hashFiles('recipes/flutter-engine/**') }}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          python scripts/select_variant.py recipes/flutter-engine/variants.yaml flutter_engine_mode=${{ matrix.mode }} > v.yaml
+          scripts/build_with_retry.sh -r recipes/flutter-engine -m ci/pinning/conda_build_config.yaml -m v.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-engine-${{ matrix.platform }}-${{ matrix.mode }}
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  flutter:
+    needs: engine
+    runs-on: ubuntu-latest
+    # upstream's tests included
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-engine-linux-64-*
+          path: ${{ env.OUT }}
+          merge-multiple: true
+      - name: Build
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          scripts/build_with_retry.sh -r recipes/flutter -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-flutter
+          path: ${{ env.OUT }}/*/flutter-3*.conda
+          if-no-files-found: error
+
+  web-sdk:
+    needs: emscripten
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: web-sdk-${{ hashFiles('recipes/flutter-web-sdk/**', 'recipes/emscripten/**') }}
+      - uses: actions/download-artifact@v8
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          name: conda-emscripten-3.1.70
+          path: local-channel
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs local-channel
+          scripts/build_with_retry.sh -r recipes/flutter-web-sdk -m ci/pinning/conda_build_config.yaml \
+            -m recipes/flutter-web-sdk/variants.yaml \
+            -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-web-sdk
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  pyodide:
+    needs: emscripten
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: pyodide-${{ hashFiles('recipes/pyodide-core/**', 'recipes/emscripten/**', 'recipes/binaryen/**') }}
+      - uses: actions/download-artifact@v8
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          name: conda-emscripten-5.0.3
+          path: local-channel
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs local-channel
+          scripts/build_with_retry.sh -r recipes/pyodide-core -m ci/pinning/conda_build_config.yaml \
+            -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
+      - run: rm -rf "$OUT"/bld "$OUT"/src_cache
+      - name: Load binary packages of the Pyodide project
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          pixi exec -c "file://$OUT" -c conda-forge --spec pyodide-core --spec "nodejs=24" -- bash -c \
+            'node recipes/pyodide-core/tests/test_pyodide.mjs "$CONDA_PREFIX/share/pyodide" --network'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-pyodide
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  # All packages are noarch: built once, like on conda-forge
+  flet:
+    needs: [flutter, web-sdk, pyodide]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-{engine-linux-64-*,flutter,web-sdk,pyodide}
+          path: local-channel
+          merge-multiple: true
+      - run: pixi exec --spec rattler-index -- rattler-index fs local-channel
+      - name: Build flet, flet-desktop
+        run: |
+          for r in flet flet-desktop; do
+            rattler-build build -r recipes/$r -m ci/pinning/conda_build_config.yaml \
+              -c conda-forge --output-dir "$OUT"
+          done
+      - name: Build flet-web (web client from source)
+        run: |
+          rattler-build build -r recipes/flet-web -m ci/pinning/conda_build_config.yaml \
+            -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
+      - name: Check package contents
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - name: Compare the web client with the PyPI wheel
+        run: |
+          pixi exec --spec python --spec pip -- python -m pip download --no-deps -d whl "flet-web==${FLET_VERSION}"
+          pixi exec --spec python --spec zstandard -- \
+            python recipes/flet-web/compare_with_wheel.py "$OUT"/noarch/flet-web-*.conda whl/*.whl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flet-noarch
+          path: |
+            ${{ env.OUT }}/*/*.conda
+            ${{ env.OUT }}/manifest.txt
+          if-no-files-found: error
+
+  flet-desktop-client:
+    needs: flutter
+    name: flet-desktop-client ${{ matrix.platform }}
+    runs-on: ${{ matrix.platform == 'linux-aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux-64, linux-aarch64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-{engine-${{ matrix.platform }}-*,flutter}
+          path: local-channel
+          merge-multiple: true
+      - name: Build (experimental)
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs local-channel
+          rattler-build build -r recipes/flet-desktop-client \
+            -m ci/pinning/conda_build_config.yaml -m recipes/flet-desktop-client/variants.yaml \
+            -c "file://$PWD/local-channel" -c conda-forge --output-dir "$OUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flet-client-${{ matrix.platform }}
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  # Install the same noarch packages everywhere and run real apps
+  test:
+    needs: [flet, flet-desktop-client]
+    name: test (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest, browser: true, window: true }
+          # no firefox for linux-aarch64 on conda-forge
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm, browser: false, window: true }
+          - { platform: osx-arm64, os: macos-15, browser: true, window: true }
+          - { platform: win-64, os: windows-2025, browser: true, window: true }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: flet-{noarch,client-${{ matrix.platform }}}
+          path: ${{ env.OUT }}
+          merge-multiple: true
+      - name: Create the environment
+        run: |
+          rattler-build --version
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          chan=$(python -c "import pathlib,os; print(pathlib.Path(os.environ['OUT']).resolve().as_uri())")
+          mkdir -p "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          pixi init -c "$chan" -c conda-forge .
+          pixi add "flet==${FLET_VERSION}" flet-web flet-desktop flet-cli pip
+          if [[ "${{ matrix.browser }}" == true ]]; then pixi add firefox geckodriver selenium; fi
+          pixi list | grep -iE "flet|fastapi|uvicorn|websockets|firefox"
+          pixi run pip check
+      - name: Serve over HTTP
+        working-directory: ${{ runner.temp }}/app
+        run: pixi run python "$GITHUB_WORKSPACE/recipes/flet-web/tests/test_serve.py"
+      - name: Render and click in Firefox
+        if: ${{ !cancelled() && matrix.browser }}
+        working-directory: ${{ runner.temp }}/app
+        env:
+          FLET_TEST_SCREENSHOT: ${{ runner.temp }}/app/screenshot.png
+        run: pixi run python "$GITHUB_WORKSPACE/recipes/flet-web/tests/test_browser.py"
+      - name: flet publish, with and without CDN
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/app
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          mkdir -p pub && printf 'import flet as ft\n\ndef main(page):\n    page.add(ft.Text("hi"))\n\nft.run(main)\n' > pub/main.py
+          pixi run flet publish pub/main.py --distpath "$PWD/dist-cdn"
+          pixi run flet publish pub/main.py --no-cdn --distpath "$PWD/dist-nocdn"
+          ls dist-cdn dist-nocdn dist-nocdn/pyodide
+          test -f dist-cdn/main.dart.js
+          test ! -e dist-cdn/pyodide
+          # the copy in flet-web, compiled from source, and not a download
+          web=$(pixi run python -c "import flet_web, os; print(os.path.join(os.path.dirname(flet_web.__file__), 'web'))" | tr -d '\r')
+          cmp "$web/pyodide/pyodide.asm.wasm" dist-nocdn/pyodide/pyodide.asm.wasm
+          test ! -e ~/.flet/cache/pyodide
+          test -f dist-nocdn/canvaskit/canvaskit.wasm
+      - name: Open a native window (client downloaded by flet-desktop)
+        if: ${{ !cancelled() && matrix.window }}
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          run=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update -q && sudo apt-get install -qy xvfb libgtk-3-0 libsecret-1-0 libegl1 libgles2 libgl1-mesa-dri > /dev/null
+            run=(xvfb-run -a)
+          fi
+          "${run[@]}" pixi run python "$GITHUB_WORKSPACE/recipes/flet-desktop/test_window.py"
+      - name: Open a native window (client built from source)
+        if: ${{ !cancelled() && startsWith(matrix.platform, 'linux-') }}
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          rm -rf ~/.flet/client
+          pixi add flet-desktop-client
+          xvfb-run -a pixi run python "$GITHUB_WORKSPACE/recipes/flet-desktop/test_window.py"
+          # the prebuilt client must not have been downloaded
+          test ! -e ~/.flet/client
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.browser }}
+        with:
+          name: screenshot-${{ matrix.platform }}
+          path: ${{ runner.temp }}/app/screenshot.png
+          if-no-files-found: warn

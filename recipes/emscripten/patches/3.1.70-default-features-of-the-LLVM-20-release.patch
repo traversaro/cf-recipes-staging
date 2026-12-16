@@ -1,0 +1,34 @@
+diff --git a/emcc.py b/emcc.py
+index 52ee28c..029992b 100644
+--- a/emcc.py
++++ b/emcc.py
+@@ -367,6 +367,14 @@ def get_target_flags():
+ def get_clang_flags(user_args):
+   flags = get_target_flags()
+ 
++  # The LLVM 20 release enables these features in the default `generic` CPU;
++  # the LLVM snapshot this version of emscripten was made for did not.
++  if not settings.PTHREADS and not settings.SHARED_MEMORY and '-pthread' not in user_args:
++    if '-mbulk-memory' not in user_args:
++      flags += ['-mno-bulk-memory', '-mno-bulk-memory-opt']
++  if '-mnontrapping-fptoint' not in user_args:
++    flags.append('-mno-nontrapping-fptoint')
++
+   # if exception catching is disabled, we can prevent that code from being
+   # generated in the frontend
+   if settings.DISABLE_EXCEPTION_CATCHING and not settings.WASM_EXCEPTIONS:
+diff --git a/tools/building.py b/tools/building.py
+index 3801f56..5582183 100644
+--- a/tools/building.py
++++ b/tools/building.py
+@@ -39,7 +39,9 @@ logger = logging.getLogger('building')
+ 
+ #  Building
+ binaryen_checked = False
+-EXPECTED_BINARYEN_VERSION = 119
++# 121 is the first release that knows the features the LLVM 20 release emits
++# (--enable-call-indirect-overlong)
++EXPECTED_BINARYEN_VERSION = 121
+ 
+ _is_ar_cache: Dict[str, bool] = {}
+ # the exports the user requested

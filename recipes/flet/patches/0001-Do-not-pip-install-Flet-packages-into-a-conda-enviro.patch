@@ -1,0 +1,69 @@
+From 3c2e2a0c22740a5e699c400fc1ce0c28f6b01fc2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 08:54:31 +0100
+Subject: [PATCH] Do not pip-install Flet packages into a conda environment
+
+When flet-web, flet-desktop or flet-cli is missing or has another version,
+Flet runs 'pip install' in the current environment. If Flet itself was
+installed by conda, print the conda package to install instead.
+---
+ src/flet/utils/pip.py | 27 ++++++++++++++++++++++++++-
+ 1 file changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/src/flet/utils/pip.py b/src/flet/utils/pip.py
+index f59e287..bde8a97 100644
+--- a/src/flet/utils/pip.py
++++ b/src/flet/utils/pip.py
+@@ -1,4 +1,5 @@
+ import importlib
++import importlib.metadata
+ import os
+ import subprocess
+ import sys
+@@ -50,6 +51,19 @@ def _install_with_uv(package_spec: str) -> int:
+         return 1
+ 
+ 
++def _installed_by_conda() -> bool:
++    """
++    Whether Flet itself was installed as a conda package.
++
++    Conda packages record `conda` in the standard `INSTALLER` metadata file.
++    """
++    try:
++        installer = importlib.metadata.distribution("flet").read_text("INSTALLER")
++    except importlib.metadata.PackageNotFoundError:
++        return False
++    return (installer or "").strip() == "conda"
++
++
+ def install_flet_package(name: str):
+     """
+     Installs a Flet package pinned to the current Flet SDK version.
+@@ -57,14 +71,25 @@ def install_flet_package(name: str):
+     Installation strategy:
+     - If `UV` environment variable is set, try `uv` first and then fall back to `pip`.
+     - Otherwise, try `pip` first and then fall back to `uv`.
++    - If Flet was installed by conda, install nothing and say which conda package
++      is missing: `pip` would write to an environment it doesn't manage.
+ 
+     Args:
+         name: Package name to install.
+ 
+     Raises:
+-        SystemExit: If package installation fails with both installers.
++        SystemExit: If package installation fails with both installers, or Flet
++            was installed by conda.
+     """
+     package_spec = f"{name}=={flet.version.flet_version}"
++    if _installed_by_conda():
++        print(
++            f'This app needs the "{name}" package. Please install it with '
++            f'"conda install -c conda-forge {package_spec}" '
++            f'or "pixi add {package_spec}".',
++            file=sys.stderr,
++        )
++        sys.exit(1)
+     print(
+         f"Installing {name} {flet.version.flet_version} package...",
+         end="",

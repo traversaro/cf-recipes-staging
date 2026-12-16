@@ -1,0 +1,29 @@
+Description: Use the lifetime_capture_by_this attribute when available
+ clang 23 deprecates passing "this" to [[clang::lifetime_capture_by]], and the
+ engine builds with -Werror, so every translation unit that includes
+ absl/synchronization/mutex.h failed to compile. All three uses of the macro
+ pass "this", so the dedicated attribute means the same thing; older clang
+ keeps the old spelling.
+Origin: vendor
+Forwarded: not-needed
+Bug-Debian: https://bugs.debian.org/1155417
+Last-Update: 2026-11-27
+
+diff --git a/third_party/abseil-cpp/absl/base/attributes.h b/third_party/abseil-cpp/absl/base/attributes.h
+index 33b2c2849525b..e315dadb6e271 100644
+--- a/third_party/abseil-cpp/absl/base/attributes.h
++++ b/third_party/abseil-cpp/absl/base/attributes.h
+@@ -904,7 +904,12 @@ struct AbslInternal_YouForgotToExplicitl
+ //
+ // See the upstream documentation:
+ // https://clang.llvm.org/docs/AttributeReference.html#lifetime_capture_by
+-#if ABSL_HAVE_CPP_ATTRIBUTE(clang::lifetime_capture_by)
++// clang 23 deprecates the "this" argument of lifetime_capture_by; every use of
++// this macro passes "this" anyway.
++#if ABSL_HAVE_CPP_ATTRIBUTE(clang::lifetime_capture_by_this)
++#define ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(Owner) \
++  [[clang::lifetime_capture_by_this]]
++#elif ABSL_HAVE_CPP_ATTRIBUTE(clang::lifetime_capture_by)
+ #define ABSL_INTERNAL_ATTRIBUTE_CAPTURED_BY(Owner) \
+   [[clang::lifetime_capture_by(Owner)]]
+ #else

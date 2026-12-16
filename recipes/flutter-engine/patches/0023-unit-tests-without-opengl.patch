@@ -1,0 +1,66 @@
+Description: Compile the unit tests without OpenGL, with system libraries
+ test_enable_gl=false is an option of Flutter, but some targets use shell_enable_gl.
+
+diff -ruN a/flutter/lib/ui/BUILD.gn b/flutter/lib/ui/BUILD.gn
+--- a/flutter/lib/ui/BUILD.gn	2026-12-16 01:14:16.670600258 +0100
++++ b/flutter/lib/ui/BUILD.gn	2026-12-16 01:14:16.708999971 +0100
+@@ -303,7 +303,7 @@
+     ]
+ 
+     # TODO(https://github.com/flutter/flutter/issues/63837): This test is hard-coded to use a TestGLSurface so it cannot run on fuchsia.
+-    if (shell_enable_gl) {
++    if (test_enable_gl) {
+       sources += [ "painting/image_decoder_unittests.cc" ]
+ 
+       deps += [ "//flutter/testing:opengl" ]
+diff -ruN a/flutter/shell/common/BUILD.gn b/flutter/shell/common/BUILD.gn
+--- a/flutter/shell/common/BUILD.gn	2026-12-16 01:14:16.659001984 +0100
++++ b/flutter/shell/common/BUILD.gn	2026-12-16 01:14:16.708870149 +0100
+@@ -357,14 +357,14 @@
+         "${fuchsia_sdk}/pkg/fidl_cpp",
+         "${fuchsia_sdk}/pkg/sys_cpp",
+       ]
+-    } else if (shell_enable_gl) {
++    } else if (test_enable_gl) {
+       # TODO(63837): This test is hard-coded to use a TestGLSurface so it cannot
+       # run on fuchsia or when GL is not enabled.
+       sources += [ "shell_io_manager_unittests.cc" ]
+       deps += [ "//flutter/third_party/swiftshader" ]
+     }
+ 
+-    if (shell_enable_gl) {
++    if (test_enable_gl) {
+       deps += [
+         "//flutter/third_party/angle:libEGL_static",
+         "//flutter/third_party/angle:libGLESv2_static",
+diff -ruN a/flutter/shell/platform/linux/fl_standard_message_codec_test.cc b/flutter/shell/platform/linux/fl_standard_message_codec_test.cc
+--- a/flutter/shell/platform/linux/fl_standard_message_codec_test.cc	2026-12-16 01:14:16.682853580 +0100
++++ b/flutter/shell/platform/linux/fl_standard_message_codec_test.cc	2026-12-16 01:14:16.715867694 +0100
+@@ -310,13 +310,13 @@
+ TEST(FlStandardMessageCodecTest, DecodeFloatNaN) {
+   g_autoptr(FlValue) value = decode_message("0600000000000000000000000000f87f");
+   ASSERT_EQ(fl_value_get_type(value), FL_VALUE_TYPE_FLOAT);
+-  EXPECT_TRUE(isnan(fl_value_get_float(value)));
++  EXPECT_TRUE(std::isnan(fl_value_get_float(value)));
+ }
+ 
+ TEST(FlStandardMessageCodecTest, DecodeFloatInfinity) {
+   g_autoptr(FlValue) value = decode_message("0600000000000000000000000000f07f");
+   ASSERT_EQ(fl_value_get_type(value), FL_VALUE_TYPE_FLOAT);
+-  EXPECT_TRUE(isinf(fl_value_get_float(value)));
++  EXPECT_TRUE(std::isinf(fl_value_get_float(value)));
+ }
+ 
+ TEST(FlStandardMessageCodecTest, DecodeFloatNoData) {
+diff -ruN a/flutter/third_party/rapidjson/BUILD.gn b/flutter/third_party/rapidjson/BUILD.gn
+--- a/flutter/third_party/rapidjson/BUILD.gn	2026-12-16 01:14:16.692588723 +0100
++++ b/flutter/third_party/rapidjson/BUILD.gn	2026-12-16 01:14:16.709049693 +0100
+@@ -1,4 +1,7 @@
+-config("rapidjson_config") {}
++config("rapidjson_config") {
++  # std::string in rapidjson::Value, as in Flutter's BUILD.gn
++  defines = [ "RAPIDJSON_HAS_STDSTRING" ]
++}
+ 
+ source_set("rapidjson") {
+   public_configs = [ ":rapidjson_config" ]

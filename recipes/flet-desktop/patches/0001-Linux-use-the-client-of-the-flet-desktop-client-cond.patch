@@ -1,0 +1,29 @@
+From acb7c63cbee5be0ecc90552e5564d9be04dbf1d6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 09:17:49 +0100
+Subject: [PATCH] Linux: use the client of the flet-desktop-client conda
+ package
+
+Looked up after a 'flet build' output and FLET_VIEW_PATH, and before
+downloading the prebuilt client from GitHub.
+---
+ src/flet_desktop/__init__.py | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/flet_desktop/__init__.py b/src/flet_desktop/__init__.py
+index 7587ab0..9492d71 100644
+--- a/src/flet_desktop/__init__.py
++++ b/src/flet_desktop/__init__.py
+@@ -1115,6 +1115,12 @@ def __locate_and_unpack_flet_view(
+                         f"FLET_VIEW_PATH set to {flet_view_path} "
+                         f"but flet executable not found there"
+                     )
++            if not app_path:
++                # conda: client of the flet-desktop-client package, if installed
++                conda_client = Path(sys.prefix, "lib", "flet-desktop-client", "flet")
++                if conda_client.is_file():
++                    logger.info(f"Flet View is set via conda package: {conda_client}")
++                    app_path = str(conda_client)
+             if not app_path:
+                 # 3. Use cached or downloaded client
+                 cache_dir = ensure_client_cached()

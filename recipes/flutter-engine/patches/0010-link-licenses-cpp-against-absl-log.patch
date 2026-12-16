@@ -1,0 +1,17 @@
+Description: Link licenses_cpp against the absl log libraries it calls
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/flutter/tools/licenses_cpp/BUILD.gn
++++ b/flutter/tools/licenses_cpp/BUILD.gn
+@@ -20,6 +20,8 @@
+   public_deps = [
+     "//flutter/third_party/re2",
+     "//third_party/abseil-cpp/absl/log:initialize",
++    "//third_party/abseil-cpp/absl/log:log",
++    "//third_party/abseil-cpp/absl/log:vlog_is_on",
+     "//third_party/abseil-cpp/absl/status:statusor",
+   ]
+ }

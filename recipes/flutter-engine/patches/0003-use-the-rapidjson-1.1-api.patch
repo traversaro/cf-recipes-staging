@@ -1,0 +1,88 @@
+Description: Use the rapidjson 1.1 API
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/flutter/common/graphics/persistent_cache.cc
++++ b/flutter/common/graphics/persistent_cache.cc
+@@ -262,7 +262,7 @@
+     if (parse_result.IsError()) {
+       FML_LOG(ERROR) << "Failed to parse json file: " << kAssetFileName;
+     } else {
+-      for (auto& item : json_doc["data"].GetObj()) {
++      for (auto& item : json_doc["data"].GetObject()) {
+         sk_sp<SkData> key = ParseBase32(item.name.GetString());
+         sk_sp<SkData> sksl = ParseBase64(item.value.GetString());
+         if (key != nullptr && sksl != nullptr) {
+--- a/flutter/lib/ui/plugins/callback_cache.cc
++++ b/flutter/lib/ui/plugins/callback_cache.cc
+@@ -135,8 +135,8 @@
+   }
+   const auto entries = d.GetArray();
+   for (auto* it = entries.begin(); it != entries.end(); ++it) {
+-    const auto root_obj = it->GetObj();
+-    const auto representation = root_obj[kRepresentationKey].GetObj();
++    const auto root_obj = it->GetObject();
++    const auto representation = root_obj[kRepresentationKey].GetObject();
+ 
+     const int64_t hash = root_obj[kHandleKey].GetInt64();
+     DartCallbackRepresentation cb;
+--- a/flutter/shell/common/engine.cc
++++ b/flutter/shell/common/engine.cc
+@@ -404,7 +404,7 @@
+   if (document.HasParseError() || !document.IsObject()) {
+     return false;
+   }
+-  auto root = document.GetObj();
++  auto root = document.GetObject();
+   auto method = root.FindMember("method");
+   if (method->value != "setInitialRoute") {
+     return false;
+@@ -423,7 +423,7 @@
+   if (document.HasParseError() || !document.IsObject()) {
+     return false;
+   }
+-  auto root = document.GetObj();
++  auto root = document.GetObject();
+   auto method = root.FindMember("method");
+   if (method == root.MemberEnd()) {
+     return false;
+--- a/flutter/shell/common/shell.cc
++++ b/flutter/shell/common/shell.cc
+@@ -1572,7 +1572,7 @@
+   if (document.HasParseError() || !document.IsObject()) {
+     return;
+   }
+-  auto root = document.GetObj();
++  auto root = document.GetObject();
+   auto method = root.FindMember("method");
+   if (method->value != "Skia.setResourceCacheMaxBytes") {
+     return;
+--- a/flutter/shell/platform/windows/platform_handler.cc
++++ b/flutter/shell/platform/windows/platform_handler.cc
+@@ -388,13 +388,13 @@
+   result_doc.SetObject();
+   if (exit_type == AppExitType::required) {
+     QuitApplication(std::nullopt, std::nullopt, std::nullopt, exit_code);
+-    result_doc.GetObj().AddMember(kExitResponseKey, kExitResponseExit,
++    result_doc.GetObject().AddMember(kExitResponseKey, kExitResponseExit,
+                                   result_doc.GetAllocator());
+     result->Success(result_doc);
+   } else {
+     RequestAppExit(std::nullopt, std::nullopt, std::nullopt, exit_type,
+                    exit_code);
+-    result_doc.GetObj().AddMember(kExitResponseKey, kExitResponseCancel,
++    result_doc.GetObject().AddMember(kExitResponseKey, kExitResponseCancel,
+                                   result_doc.GetAllocator());
+     result->Success(result_doc);
+   }
+@@ -418,7 +418,7 @@
+       nullptr, nullptr);
+   auto args = std::make_unique<rapidjson::Document>();
+   args->SetObject();
+-  args->GetObj().AddMember(
++  args->GetObject().AddMember(
+       kExitTypeKey, std::string(kExitTypeNames[static_cast<int>(exit_type)]),
+       args->GetAllocator());
+   channel_->InvokeMethod(kRequestAppExitMethod, std::move(args),

@@ -1,0 +1,85 @@
+Description: Include re2 through its system path
+Origin: vendor
+Forwarded: not-needed
+Author: Emfox Zhou <emfox@debian.org>
+Last-Update: 2026-10-18
+---
+--- a/flutter/tools/licenses_cpp/src/catalog.h
++++ b/flutter/tools/licenses_cpp/src/catalog.h
+@@ -5,8 +5,8 @@
+ #ifndef FLUTTER_TOOLS_LICENSES_CPP_SRC_CATALOG_H_
+ #define FLUTTER_TOOLS_LICENSES_CPP_SRC_CATALOG_H_
+ 
+-#include "flutter/third_party/re2/re2/re2.h"
+-#include "flutter/third_party/re2/re2/set.h"
++#include "re2/re2.h"
++#include "re2/set.h"
+ #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+ #include "third_party/abseil-cpp/absl/status/statusor.h"
+ 
+--- a/flutter/tools/licenses_cpp/src/comments_util.cc
++++ b/flutter/tools/licenses_cpp/src/comments_util.cc
+@@ -3,7 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "flutter/tools/licenses_cpp/src/comments_util.h"
+-#include "flutter/third_party/re2/re2/re2.h"
++#include "re2/re2.h"
+ 
+ static RE2 kAddTrimLineRegex(R"regex(^(?:\s*(?://|#)\s?))regex");
+ static RE2 kAddCTrimLineRegex(
+--- a/flutter/tools/licenses_cpp/src/deps_parser.cc
++++ b/flutter/tools/licenses_cpp/src/deps_parser.cc
+@@ -10,8 +10,6 @@
+ #include <string_view>
+ #include <vector>
+ 
+-#include "flutter/third_party/re2/re2/re2.h"
+-
+ DepsParser::DepsParser() = default;
+ 
+ DepsParser::~DepsParser() = default;
+--- a/flutter/tools/licenses_cpp/src/filter.h
++++ b/flutter/tools/licenses_cpp/src/filter.h
+@@ -8,7 +8,7 @@
+ #include <iosfwd>
+ #include <memory>
+ #include <string_view>
+-#include "flutter/third_party/re2/re2/re2.h"
++#include "re2/re2.h"
+ #include "third_party/abseil-cpp/absl/status/statusor.h"
+ 
+ /// A filter is a concatenation of multiple regex.
+--- a/flutter/tools/licenses_cpp/src/license_checker.cc
++++ b/flutter/tools/licenses_cpp/src/license_checker.cc
+@@ -10,7 +10,7 @@
+ #include <iostream>
+ #include <vector>
+ 
+-#include "flutter/third_party/re2/re2/re2.h"
++#include "re2/re2.h"
+ #include "flutter/tools/licenses_cpp/src/comments.h"
+ #include "flutter/tools/licenses_cpp/src/data.h"
+ #include "flutter/tools/licenses_cpp/src/deps_parser.h"
+--- a/flutter/tools/licenses_cpp/src/license_checker_unittests.cc
++++ b/flutter/tools/licenses_cpp/src/license_checker_unittests.cc
+@@ -3,7 +3,7 @@
+ // found in the LICENSE file.
+ #include <filesystem>
+ #include <fstream>
+-#include "flutter/third_party/re2/re2/re2.h"
++#include "re2/re2.h"
+ #include "flutter/tools/licenses_cpp/src/license_checker.h"
+ #include "gtest/gtest.h"
+ #include "third_party/abseil-cpp/absl/status/statusor.h"
+--- a/flutter/tools/licenses_cpp/src/license_file_compare.cc
++++ b/flutter/tools/licenses_cpp/src/license_file_compare.cc
+@@ -4,7 +4,7 @@
+ 
+ #include <iostream>
+ 
+-#include "flutter/third_party/re2/re2/re2.h"
++#include "re2/re2.h"
+ #include "flutter/tools/licenses_cpp/src/mmap_file.h"
+ #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+ #include "third_party/abseil-cpp/absl/log/check.h"

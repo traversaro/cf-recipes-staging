@@ -1,0 +1,53 @@
+diff --git a/cpython/Makefile b/cpython/Makefile
+index 6bfcf2b5..d594352d 100644
+--- a/cpython/Makefile
++++ b/cpython/Makefile
+@@ -121,9 +121,7 @@ $(PYINSTALL)/lib/libffi.a :
+ 	mkdir $(FFIBUILD)
+ 	(\
+ 		cd $(FFIBUILD) \
+-		&& git init \
+-		&& git fetch --depth 1 $(LIBFFIREPO) $(LIBFFI_COMMIT) \
+-		&& git checkout FETCH_HEAD \
++		&& cp -a $(ROOT)/downloads/libffi/. . \
+ 		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
+ 		&& ./testsuite/emscripten/build.sh --wasm-bigint \
+ 		&& make install \
+@@ -137,9 +135,7 @@ $(PYINSTALL)/lib/libhiwire.a :
+ 	mkdir $(HIWIREBUILD)
+ 	(\
+ 		cd $(HIWIREBUILD) \
+-		&& git init \
+-		&& git fetch --depth 1 $(HIWIREREPO) $(HIWIRE_COMMIT) \
+-		&& git checkout FETCH_HEAD \
++		&& cp -a $(ROOT)/downloads/hiwire/. . \
+ 		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
+ 		&& CC=emcc EMSCRIPTEN_DEDUPLICATE=1 EXTERN_FAIL=1 make \
+ 	)
+@@ -152,7 +148,7 @@ $(PYINSTALL)/lib/liblzma.a :
+ 	mkdir $(LZMABUILD)
+ 	(\
+ 		cd $(LZMABUILD) \
+-		&& wget -q -O - $(LZMATARBALL) | tar -xz --strip-components=1 \
++		&& cp -a $(ROOT)/downloads/lzma/. . \
+ 		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
+ 		&& . $(PYODIDE_ROOT)/pyodide_env.sh \
+ 		&& emconfigure ./configure \
+@@ -181,7 +177,7 @@ $(PYINSTALL)/lib/libzstd.a:
+ 	mkdir $(ZSTDBUILD)
+ 	(\
+ 		cd $(ZSTDBUILD) \
+-		&& wget -q -O - $(ZSTDTARBALL) | tar -xz --strip-components=1 \
++		&& cp -a $(ROOT)/downloads/zstd/. . \
+ 		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
+ 		&& . $(PYODIDE_ROOT)/pyodide_env.sh \
+ 		&& emcmake cmake build/cmake \
+@@ -210,7 +206,7 @@ $(PYINSTALL)/lib/libsqlite3.a:
+ 	mkdir $(SQLITE3BUILD)
+ 	(\
+ 		cd $(SQLITE3BUILD) \
+-		&& wget -q -O - $(SQLITE3TARBALL) | tar -xz --strip-components=1 \
++		&& cp -a $(ROOT)/downloads/sqlite3/. . \
+ 		&& . $(PYODIDE_ROOT)/emsdk/emsdk/emsdk_env.sh \
+ 		&& . $(PYODIDE_ROOT)/pyodide_env.sh \
+ 		&& emconfigure ./configure \

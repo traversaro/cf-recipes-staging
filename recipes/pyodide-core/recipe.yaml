@@ -1,0 +1,176 @@
+schema_version: 1
+
+# Pyodide without the packages (what upstream releases as "pyodide-core"):
+# CPython and the Python <-> JavaScript bridge compiled to WebAssembly with the
+# Emscripten of conda-forge, see recipes/emscripten.
+
+context:
+  version: "314.0.7"
+  python_version: "3.14.2"
+  # Makefile.envs: PYODIDE_EMSCRIPTEN_VERSION
+  emscripten_version: "5.0.3"
+  esbuild_version: "0.25.12"
+  # Makefile.envs: PYODIDE_PREBUILT_PACKAGES_BASE
+  packages_release: "314-20260911"
+
+package:
+  name: pyodide-core
+  version: ${{ version }}
+
+source:
+  - git: https://github.com/pyodide/pyodide.git
+    rev: b1e4fcc2488962f6360a97f19b9982d6fdb5d16f  # tag 314.0.7
+    depth: 1
+    patches:
+      - patches/0001-Use-the-sources-of-the-conda-recipe.patch
+  # Versions pinned in cpython/Makefile
+  - url: https://www.python.org/ftp/python/${{ python_version }}/Python-${{ python_version }}.tgz
+    sha256: c609e078adab90e2c6bacb6afafacd5eaf60cd94cf670f1e159565725fcd448d
+    file_name: Python-${{ python_version }}.tgz
+    target_directory: cpython/downloads
+  - git: https://github.com/libffi/libffi.git
+    rev: f08493d249d2067c8b3207ba46693dd858f95db3
+    depth: 1
+    target_directory: cpython/downloads/libffi
+  - git: https://github.com/pyodide/hiwire.git
+    rev: 6a1e67280a15d929ebeceee54a6358c9c8d5f697
+    depth: 1
+    target_directory: cpython/downloads/hiwire
+  - url: https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.gz
+    sha256: 73df4d5d34f0468bd57d09f2d8af363e95ed6cc3a4a86129d2f2c366259902a2
+    target_directory: cpython/downloads/lzma
+  - git: https://github.com/python/cpython-source-deps.git
+    rev: eef946ae8cf1591c0e5cc5f43486210768647c2e  # tag zstd-1.5.7
+    depth: 1
+    target_directory: cpython/downloads/zstd
+  - url: https://www.sqlite.org/2022/sqlite-autoconf-3390000.tar.gz
+    sha256: e90bcaef6dd5813fcdee4e867f6b65f3c9bfd0aec0f1017f9f3bbce1e4ed09e2
+    target_directory: cpython/downloads/sqlite3
+  # Emscripten ports (tools/ports/{zlib,bzip2}.py)
+  - git: https://github.com/madler/zlib.git
+    rev: 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf  # v1.3.1
+    depth: 1
+    target_directory: ports/zlib/zlib-1.3.1
+  - git: https://github.com/emscripten-ports/bzip2.git
+    rev: 60ce9dfe9a75f7ee92956aba8a83d1a37625bc1d  # 1.0.6
+    depth: 1
+    target_directory: ports/bzip2/bzip2-1.0.6
+  # pytest plugin of upstream's test suite; not on conda-forge
+  - url: https://pypi.org/packages/source/p/pytest-pyodide/pytest_pyodide-0.59.0.tar.gz
+    sha256: c5fe3b11b5a885d7b4525df894381525a104dc51bf96f946c0dd1e6b1c34c02c
+    target_directory: pytest-pyodide
+  # Names, versions and hashes of the packages Pyodide can load, no binaries
+  - url: https://github.com/pyodide/pyodide-recipes/releases/download/${{ packages_release }}/pyodide-lock.json
+    sha256: 5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010
+    target_directory: lock
+  # The two packages every application needs
+  - url: https://pypi.org/packages/source/m/micropip/micropip-0.11.1.tar.gz
+    sha256: 85ca3e96a7ffc63934b50d7dcc4a1875875d52b76e7ed3fe5e2bbe283e6562dc
+    target_directory: wheels/micropip
+  - url: https://pypi.org/packages/source/p/packaging/packaging-26.1.tar.gz
+    sha256: f042152b681c4bfac5cae2742a55e103d27ab2ec0f3d88037136b6bfe7c9c5de
+    target_directory: wheels/packaging
+
+build:
+  number: 0
+  noarch: generic
+  script:
+    file: build.sh
+    env:
+      python_version: ${{ python_version }}
+      emscripten_version: ${{ emscripten_version }}
+      esbuild_version: ${{ esbuild_version }}
+
+requirements:
+  build:
+    - autoconf
+    - automake
+    - libtool
+    - cmake
+    # package.json accepts ^0.25.0
+    - esbuild ==${{ esbuild_version }}
+    - make
+    - nodejs 24.*
+    - patch
+    - perl
+    - pkg-config
+    - python 3.14.*
+    - sed
+    - texinfo
+    # wheels of micropip and packaging
+    - flit-core
+    - hatch-vcs
+    - hatchling
+    - pip
+  host:
+    - emscripten ==${{ emscripten_version }}
+  ignore_run_exports:
+    from_package:
+      - emscripten
+
+tests:
+  - package_contents:
+      files:
+        - share/pyodide/pyodide.mjs
+        - share/pyodide/pyodide.js
+        - share/pyodide/pyodide.asm.mjs
+        - share/pyodide/pyodide.asm.wasm
+        - share/pyodide/python_stdlib.zip
+        - share/pyodide/pyodide-lock.json
+  - script:
+      - node tests/test_pyodide.mjs "$PREFIX/share/pyodide"
+    requirements:
+      run:
+        - nodejs 24.*
+    files:
+      recipe:
+        - tests/test_pyodide.mjs
+  # Upstream's test suite, in Node.js
+  - script:
+      - bash tests/test_upstream.sh
+    requirements:
+      run:
+        - nodejs 24.*
+        - python 3.14.*
+        - cryptography
+        - hatch-vcs
+        - hatchling
+        - hypothesis
+        - pexpect
+        - pip
+        - playwright-python
+        # pytest-pyodide 0.59 uses internals that changed in pytest 9.2
+        - pytest 8.*
+        - pytest-asyncio
+        - pytest-httpserver
+        - pytest-timeout
+        - selenium
+        - tblib >=3
+    files:
+      source:
+        - conftest.py
+        - pyproject.toml
+        - src/py/
+        - src/templates/
+        - src/tests/
+        - pytest-pyodide/
+      recipe:
+        - tests/test_upstream.sh
+        - tests/known_failures.txt
+
+about:
+  homepage: https://pyodide.org
+  summary: Python for the browser and Node.js, based on WebAssembly
+  description: |
+    CPython compiled to WebAssembly, with micropip. Other packages are downloaded
+    at run time, from PyPI or from the Pyodide CDN.
+  license: MPL-2.0 AND PSF-2.0 AND MIT AND Apache-2.0 AND BSD-3-Clause
+  license_file:
+    - LICENSE
+    - licenses/
+  repository: https://github.com/pyodide/pyodide
+  documentation: https://pyodide.org/en/stable/
+
+extra:
+  recipe-maintainers:
+    - traversaro

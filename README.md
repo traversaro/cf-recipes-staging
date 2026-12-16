@@ -10,10 +10,20 @@ before being proposed to `conda-forge/staged-recipes` or to the feedstocks.
 | [`recipes/llama.cpp`](recipes/llama.cpp) | 1.1.1 | llama.cpp-feedstock #153 | builds + tests (tiny inference, solver/upgrade tests) on the 4 platforms |
 | [`recipes/whisper.cpp`](recipes/whisper.cpp) | 1.9.6 | whisper.cpp-feedstock #20 | builds + real transcription test on the 4 platforms, on the external ggml and libllama |
 | [`recipes/mujoco`](recipes/mujoco) | 4.1.0 | mujoco-feedstock (supersedes #145/#147/#148) | core, USD and Studio/Filament outputs (web viewer WASM client not packaged yet) |
+| [`recipes/flet-web`](recipes/flet-web) | 1.1.4 | staged-recipes (supersedes #31791) | web client and Pyodide built from source; tested on the 4 platforms, see [docs/flet.md](docs/flet.md) |
+| [`recipes/flet`](recipes/flet) | 1.1.4 | flet-feedstock | no `pip install` at run time |
+| [`recipes/flet-desktop`](recipes/flet-desktop) | 1.1.4 | staged-recipes | launcher |
+| [`recipes/flet-desktop-client`](recipes/flet-desktop-client) | 1.1.4 | experimental | Linux client built from source, linux-64 and linux-aarch64 |
+| [`recipes/flutter`](recipes/flutter), [`flutter-engine`](recipes/flutter-engine), [`flutter-web-sdk`](recipes/flutter-web-sdk) | 3.47.9 | staged-recipes | Flutter from source for Linux and web apps, see [docs/flutter.md](docs/flutter.md) |
+| [`recipes/pyodide-core`](recipes/pyodide-core) | 314.0.7 | staged-recipes | Pyodide from source |
+| [`recipes/emscripten`](recipes/emscripten), [`binaryen`](recipes/binaryen) | 3.1.70, 5.0.3 / 127 | branches of the feedstocks | versions needed by Flutter and Pyodide |
 | [`recipes/libuno`](recipes/libuno) | 2.9.3 | staged-recipes (new feedstock `libuno`, Uno#600) | builds + C API solve test on the 4 platforms |
 | [`recipes/casadi`](recipes/casadi) | 3.8.2 | casadi-feedstock (supersedes #147) | split outputs, abi3, `casadi-uno`; all output tests pass on the 4 platforms |
 
 ## CI
+
+`.github/workflows/flutter.yml` builds Flutter, Pyodide and flet, on the `flutter*`
+branches and on demand.
 
 `.github/workflows/build.yml` builds, per platform (linux-64, linux-aarch64,
 osx-arm64, win-64):
