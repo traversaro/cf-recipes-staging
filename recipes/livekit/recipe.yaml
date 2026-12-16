@@ -1,12 +1,14 @@
 schema_version: 1
 
-# To update: the commit of rust-sdks is the livekit-rtc/rust-sdks submodule of the tag,
-# the other two are the submodules of rust-sdks. livekit-libwebrtc-devel has to be the
-# version for WEBRTC_TAG in rust-sdks/webrtc-sys/build/src/lib.rs, see its recipe.
+# To update: the commit of rust-sdks is the livekit-rtc/rust-sdks submodule of the tag, the
+# protocol and libyuv are the submodules of rust-sdks.
+# WebRTC: the branch is in webrtc-sys/libwebrtc/.gclient of rust-sdks, the last commit of
+# the branch when upstream built WEBRTC_TAG (in webrtc-sys/build/src/lib.rs) is used. Run
+# webrtc_sources.py for the other sources, and compare patches/webrtc/*livekit* with
+# webrtc-sys/libwebrtc/patches.
 
 context:
   version: "1.3.0"
-  libwebrtc_milestone: 150
   fixtures: https://github.com/livekit/python-sdks/raw/refs/tags/rtc-v${{ version }}/tests/rtc/fixtures
 
 package:
@@ -23,7 +25,7 @@ source:
     sha256: a95e8431d43014839aea5c51d6befe318f2d14ff60af154b318b48650eb72eaf
     target_directory: livekit-rtc/rust-sdks
     patches:
-      - patches/0001-link-shared-webrtc.patch
+      - patches/0001-webrtc-with-system-libraries.patch
       - patches/0002-system-soxr.patch
       - patches/0004-macos-install-name.patch
   - url: https://github.com/livekit/protocol/archive/9522c5ac7a1d89ffccca4c48ccb51fcf5977a990.tar.gz
@@ -47,6 +49,74 @@ source:
   - url: ${{ fixtures }}/test_processed.wav
     sha256: 8a48eb2f6a2143b4bc6adfe306983637f628fffc9d550c60b4ebcecd506d6245
     target_directory: fixtures
+  # WebRTC, branch m150_release of LiveKit's fork
+  - url: https://github.com/webrtc-sdk/webrtc/archive/51c367e209f8f12b39bd8dd0ca70bf588f42cb48.tar.gz
+    sha256: df28e0c2d8628d7a9bb0c328bbba5fd783295a45a89762cc2d8a4e6aee32bcbc
+    target_directory: webrtc
+    patches:
+      - patches/webrtc/0001-livekit-add-deps.patch
+      - patches/webrtc/0002-livekit-ssl-verify-callback.patch
+      - patches/webrtc/0003-livekit-external-audio-source.patch
+      - patches/webrtc/0004-livekit-pipewire-libstdcxx.patch
+      - patches/webrtc/0005-build-with-libstdcxx.patch
+      - patches/webrtc/0006-macos-objc.patch
+  # pinned by its DEPS file, see webrtc_sources.py
+  - url: https://github.com/webrtc-sdk/build/archive/d2fe8a958bfecec159f7a478ba487e41dd635a13.tar.gz
+    sha256: d926701f0b8c004afdcef6c11daa58400f8fb9b560e01cc6aa7ecf4f684e940c
+    target_directory: webrtc/build
+    patches:
+      - patches/webrtc/build-0001-livekit-disable-crel.patch
+      - patches/webrtc/build-0002-system-zlib-without-minizip.patch
+      - patches/webrtc/build-0003-system-libvpx-header.patch
+      - patches/webrtc/build-0004-windows.patch
+  - git: https://chromium.googlesource.com/chromium/src/buildtools
+    rev: 17495e454aae81b581e8b3caccbb53054509b280
+    depth: 1
+    target_directory: webrtc/buildtools
+  - git: https://chromium.googlesource.com/chromium/src/testing
+    rev: 5c19204b6395adfad25f83bbbd56439af9f86f7f
+    depth: 1
+    target_directory: webrtc/testing
+    patches:
+      - patches/webrtc/testing-0001-no-catapult.patch
+  - git: https://chromium.googlesource.com/chromium/src/tools
+    rev: 8e4d26ef387bfa4c07e66dd1c7399c3d53ef1451
+    depth: 1
+    target_directory: webrtc/tools
+  - git: https://chromium.googlesource.com/chromium/src/third_party
+    rev: 7c92732938de0ef7e28f5da231994723f938f407
+    depth: 1
+    target_directory: webrtc/third_party
+  - git: https://boringssl.googlesource.com/boringssl.git
+    rev: f91f1447397c6719f9774dfb8e67329378e1f3d3
+    depth: 1
+    target_directory: webrtc/third_party/boringssl/src
+  - git: https://chromium.googlesource.com/chromium/deps/libsrtp.git
+    rev: cd5d177bf1fde755ddb4c7f0d9ff7693f8b49e5e
+    depth: 1
+    target_directory: webrtc/third_party/libsrtp
+  - git: https://chromium.googlesource.com/libyuv/libyuv.git
+    rev: de63bd90f4396313f864ad58b65279e7894451a9
+    depth: 1
+    target_directory: webrtc/third_party/libyuv
+    patches:
+      - patches/webrtc/libyuv-0001-livekit-disable-sme.patch
+  - git: https://chromium.googlesource.com/external/github.com/google/perfetto.git
+    rev: 82ad4b69cbaf64e26c639061b1712756a9cc5e20
+    depth: 1
+    target_directory: webrtc/third_party/perfetto
+  - if: win
+    then:
+      # not on conda-forge for Windows
+      - git: https://chromium.googlesource.com/webm/libvpx.git
+        rev: 31af37b1bd2774d11a932c1cd9a3849328375f64
+        depth: 1
+        target_directory: webrtc/third_party/libvpx/source/libvpx
+      # only used while compiling, for BoringSSL and libvpx
+      - git: https://chromium.googlesource.com/chromium/deps/nasm.git
+        rev: 525a09a813be0f75b646ee93fc2a31c27b87d722
+        depth: 1
+        target_directory: webrtc/third_party/nasm
 
 build:
   number: 1
@@ -62,12 +132,19 @@ requirements:
     - ${{ compiler('cxx') }}
     - ${{ compiler('rust') }}
     - if: win
-      then: clang 23.*
+      then: clang 23.*  # see variants.yaml
     - cargo-auditable
     - cargo-bundle-licenses
     - libclang
     - libprotobuf
     - pkgconf
+    # for WebRTC
+    - compiler-rt 23.*
+    - gn
+    - lld
+    - llvm-tools
+    - ninja
+    - python >=3.11
   host:
     - python ${{ python_min }}.*
     - python-abi3 ${{ python_min }}.*
@@ -75,22 +152,39 @@ requirements:
     - requests
     - setuptools >=61
     - wheel
-    - livekit-libwebrtc-devel ${{ libwebrtc_milestone }}.*
     - soxr
+    # used by WebRTC
+    - aom
+    - dav1d-devel
+    - ffmpeg
+    - libjpeg-turbo
+    - libopus
+    - openh264
+    - zlib
+    - if: unix
+      then: libvpx
     - if: osx
       then: libiconv
     - if: linux
       then:
         - glib
-        # loaded with dlopen() for the hardware video codecs
+        - libdrm
+        - libgbm
+        - xorg-libx11
+        - xorg-libxcomposite
+        - xorg-libxdamage
+        - xorg-libxext
+        - xorg-libxfixes
+        - xorg-libxrandr
+        - xorg-libxtst
+        - xorg-xorgproto
+        # loaded with dlopen() for audio, screen capture and the hardware video codecs
+        - alsa-lib
+        - libegl-devel
+        - libgl-devel
         - libva
-        # required by gio-2.0.pc
-        - zlib
-  ignore_run_exports:
-    from_package:
-      # only their headers and .pc files are used
-      - glib
-      - zlib
+        - pipewire
+        - pulseaudio-client
   run:
     - python >=${{ python_min }}
     - aiofiles >=24
@@ -132,12 +226,31 @@ about:
   description: |
     Client for LiveKit, an open source platform for real-time audio, video and data
     over WebRTC.
-  license: Apache-2.0 AND BSD-3-Clause
+  license: Apache-2.0 AND BSD-3-Clause AND ISC AND MIT
   license_file:
     - LICENSE
     # libyuv is linked statically by the yuv-sys crate
     - livekit-rtc/rust-sdks/yuv-sys/libyuv/LICENSE
     - livekit-rtc/rust-sdks/THIRDPARTY.yml
+    # WebRTC and the third-party code in it
+    - webrtc/LICENSE
+    - webrtc/PATENTS
+    - webrtc/common_audio/third_party/ooura/LICENSE
+    - webrtc/common_audio/third_party/spl_sqrt_floor/LICENSE
+    - webrtc/modules/third_party/fft/LICENSE
+    - webrtc/modules/third_party/g711/LICENSE
+    - webrtc/modules/third_party/g722/LICENSE
+    - webrtc/third_party/abseil-cpp/LICENSE
+    - webrtc/third_party/boringssl/src/LICENSE
+    - webrtc/third_party/libsrtp/LICENSE
+    - webrtc/third_party/libyuv/LICENSE
+    - webrtc/third_party/perfetto/LICENSE
+    - webrtc/third_party/pffft/LICENSE
+    - webrtc/third_party/rnnoise/COPYING
+    - if: win
+      then:
+        - webrtc/third_party/libvpx/source/libvpx/LICENSE
+        - webrtc/third_party/libvpx/source/libvpx/PATENTS
   documentation: https://docs.livekit.io
   repository: https://github.com/livekit/python-sdks
 

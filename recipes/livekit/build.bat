@@ -3,7 +3,10 @@
 copy fixtures\*.wav tests\rtc\fixtures\
 if errorlevel 1 exit /b 1
 
-set "LK_CUSTOM_WEBRTC=%LIBRARY_LIB%\livekit-libwebrtc"
+set "LK_CUSTOM_WEBRTC=%SRC_DIR%\libwebrtc"
+call "%RECIPE_DIR%\build_webrtc.bat" "%SRC_DIR%\webrtc" "%LK_CUSTOM_WEBRTC%"
+if errorlevel 1 exit /b 1
+
 set "PKG_CONFIG_PATH=%LIBRARY_LIB%\pkgconfig"
 :: bindgen, for yuv-sys
 set "LIBCLANG_PATH=%BUILD_PREFIX%\Library\bin"

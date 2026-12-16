@@ -3,7 +3,9 @@ set -euxo pipefail
 
 cp lfs/welcome.wav data/
 
-export LK_CUSTOM_WEBRTC="${PREFIX}/lib/livekit-libwebrtc"
+export LK_CUSTOM_WEBRTC="${SRC_DIR}/libwebrtc"
+bash "${RECIPE_DIR}/build_webrtc.sh" "${SRC_DIR}/webrtc" "${LK_CUSTOM_WEBRTC}"
+
 # bindgen, for yuv-sys
 export LIBCLANG_PATH="${BUILD_PREFIX}/lib"
 export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${CONDA_BUILD_SYSROOT}"

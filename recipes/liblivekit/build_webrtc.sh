@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
+# Build libwebrtc.a from source: build_webrtc.sh SOURCE_DIR OUTPUT_DIR
+# OUTPUT_DIR gets the layout that webrtc-sys expects in LK_CUSTOM_WEBRTC.
 set -euxo pipefail
+source_dir=$1
+dest=$2
+cd "${source_dir}"
 
 case "${target_platform}" in
   linux-64) os=linux cpu=x64 ;;
@@ -12,7 +17,7 @@ esac
 # --- toolchain where the GN files expect it ---------------------------------
 # GN ignores CFLAGS and LDFLAGS: let the compiler itself find the host environment.
 # --no-default-config: conda-forge's clang++.cfg points at the environment of the compiler
-clang="${SRC_DIR}/clang"
+clang="${source_dir}/clang"
 version=$("${CC}" -dumpversion | cut -d. -f1)
 mkdir -p "${clang}/bin" "${clang}/lib/clang/${version}/lib"
 ln -s "${BUILD_PREFIX}/lib/clang/${version}/include" "${clang}/lib/clang/${version}/include"
@@ -59,8 +64,8 @@ export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig"
 # The options of webrtc-sys/libwebrtc/build_<os>.sh, except for
 # * the toolchain and the system libraries
 # * rtc_system_openh264: not set, the system library already replaces the bundled one
-# * use_custom_libcxx: upstream uses Chromium's libc++ because its static library is
-#   linked with any version of libstdc++; here both sides use the same one
+# * use_custom_libcxx: upstream uses Chromium's libc++ because its library is linked
+#   with any version of libstdc++; here both sides use the same one
 # * Rust, that upstream does not link in the library either
 args="
   is_debug=false symbol_level=0 treat_warnings_as_errors=false
@@ -86,54 +91,10 @@ gn gen out --script-executable="${BUILD_PREFIX}/bin/python" --args="${args}"
 ninja -C out -j"${CPU_COUNT}" $(ninja -C out -t inputs :default | grep -E '^gen/.*\.h$')
 ninja -C out -j"${CPU_COUNT}" :default
 
-# --- shared library -------------------------------------------------------------
-# Upstream only has a static library, linked here as a whole
-symbols="${RECIPE_DIR}/exported_symbols.txt"
-grep -v '^#' "${symbols}" > exported.txt
-# the functions of libyuv that the SDKs call have C names
-[[ "${os}" == linux ]] && prefix="" || prefix=_
-"${clang}/bin/llvm-nm" --defined-only --extern-only --format=just-symbols out/obj/third_party/libyuv/libyuv_internal/*.o \
-  | sed -n -E "s/^${prefix}([A-Z][A-Za-z0-9]+)$/\1/p" | sort -u >> exported.txt
-libs=(-laom -lavcodec -lavutil -ldav1d -ljpeg -lopenh264 -lopus -lvpx -lz)
-if [[ "${os}" == linux ]]; then
-  lib="liblivekit-webrtc.so.${milestone}" link=liblivekit-webrtc.so
-  { echo "{ global:"; sed 's/$/;/' exported.txt; echo "local: *; };"; } > exported.map
-  libs+=(-lX11 -lXcomposite -lXdamage -lXext -lXfixes -lXrandr -lXtst
-         -ldrm -lgbm -lgio-2.0 -lgobject-2.0 -lglib-2.0 -ldl -lpthread -lrt -lm)
-  # not linked, loaded when used: libasound, libpulse, libpipewire, libEGL, libGL
-  "${clang}/bin/clang++" -shared -fuse-ld=lld -o "${lib}" -Wl,-soname,"${lib}" \
-    -Wl,--whole-archive out/obj/libwebrtc.a -Wl,--no-whole-archive \
-    -Wl,--version-script=exported.map -Wl,-z,defs -Wl,--gc-sections -Wl,--as-needed \
-    -Wl,-rpath,"${PREFIX}/lib" -Wl,-rpath-link,"${PREFIX}/lib" "${libs[@]}"
-else
-  lib="liblivekit-webrtc.${milestone}.dylib" link=liblivekit-webrtc.dylib
-  sed 's/^/_/' exported.txt > exported.list
-  frameworks=(AppKit ApplicationServices AudioToolbox AVFoundation CoreAudio CoreFoundation
-              CoreGraphics CoreMedia CoreVideo Foundation IOKit IOSurface Metal MetalKit
-              OpenGL QuartzCore ScreenCaptureKit Security VideoToolbox)
-  "${clang}/bin/clang++" -dynamiclib -mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET}" \
-    -isysroot "${CONDA_BUILD_SYSROOT}" -o "${lib}" -install_name "@rpath/${lib}" \
-    -Wl,-force_load,out/obj/libwebrtc.a -ObjC -Wl,-exported_symbols_list,exported.list \
-    -Wl,-dead_strip -Wl,-rpath,"${PREFIX}/lib" "${libs[@]}" "${frameworks[@]/#/-Wl,-framework,}"
-fi
-
 # --- install ----------------------------------------------------------------------
-mkdir -p "${PREFIX}/lib"
-install -m755 "${lib}" "${PREFIX}/lib/"
-ln -s "${lib}" "${PREFIX}/lib/${link}"
-
-# The layout that webrtc-sys expects in LK_CUSTOM_WEBRTC. It takes the preprocessor
-# definitions from the .ninja files.
-dest="${PREFIX}/lib/livekit-libwebrtc"
-mkdir -p "${dest}/include"
-install -m644 out/obj/webrtc.ninja out/obj/modules/desktop_capture/desktop_capture.ninja out/args.gn "${dest}/"
-install -m644 LICENSE "${dest}/LICENSE.md"
-mkdir "${dest}/lib"
-ln -s "../../${link}" "${dest}/lib/${link}"
-# Headers: not the whole tree, like upstream does, but what its C++ code can include
-find api audio call common_audio common_video logging media modules net p2p pc rtc_base \
-    sdk stats system_wrappers video \
-    third_party/abseil-cpp/absl third_party/libyuv/include third_party/boringssl/src/include \
-    third_party/perfetto/include \
-    \( -name '*.h' -o -name '*.inc' \) ! -path '*/test/*' ! -path 'sdk/android/*' > headers.txt
-tar cf - -T headers.txt | tar xf - -C "${dest}/include"
+mkdir -p "${dest}/lib"
+cp out/obj/libwebrtc.a "${dest}/lib/"
+# webrtc-sys takes the preprocessor definitions from these files
+cp out/obj/webrtc.ninja out/obj/modules/desktop_capture/desktop_capture.ninja out/args.gn "${dest}/"
+cp LICENSE "${dest}/LICENSE.md"
+ln -s "${source_dir}" "${dest}/include"

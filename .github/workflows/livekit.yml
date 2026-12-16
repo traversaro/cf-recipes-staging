@@ -27,7 +27,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # temporary: only the new platforms while working on them
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
           - { platform: osx-64, os: macos-15-intel }
           - { platform: win-64, os: windows-2025 }
     steps:
@@ -51,8 +53,11 @@ jobs:
           path: ${{ env.OUT }}/*/*.conda
           if-no-files-found: error
 
-  # WebRTC from source, about 2300 C++ files
-  libwebrtc:
+  # The Python SDK (recipes/livekit) and the C++ SDK (recipes/liblivekit), tested with
+  # the server of this run. Each compiles its own WebRTC, about 2300 C++ files.
+  sdk:
+    needs: server
+    if: ${{ !cancelled() }}
     name: ${{ matrix.recipe }} (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350
@@ -60,60 +65,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { recipe: livekit-libwebrtc, platform: osx-64, os: macos-15-intel }
-          - { recipe: livekit-libwebrtc, platform: win-64, os: windows-2025 }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      - uses: actions/cache@v5
-        id: cache
-        with:
-          path: ${{ env.OUT }}
-          key: ${{ matrix.recipe }}-${{ matrix.platform }}-${{ hashFiles(format('recipes/{0}/**', matrix.recipe)) }}
-      - name: Build
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          scripts/build_with_retry.sh -r recipes/${{ matrix.recipe }} -m ci/pinning/conda_build_config.yaml \
-            -m recipes/${{ matrix.recipe }}/variants.yaml -c conda-forge --output-dir "$OUT"
-          rm -rf "$OUT"/bld "$OUT"/src_cache
-      - uses: actions/upload-artifact@v7
-        with:
-          name: conda-${{ matrix.recipe }}-${{ matrix.platform }}
-          path: ${{ env.OUT }}/*/*.conda
-          if-no-files-found: error
-      # temporary
-      - uses: actions/upload-artifact@v7
-        if: failure() && matrix.platform == 'win-64'
-        with:
-          name: debug-win
-          path: |
-            ${{ env.OUT }}/bld/*/work/out/obj/webrtc.lib
-            ${{ env.OUT }}/bld/*/work/out/obj/webrtc.ninja
-            ${{ env.OUT }}/bld/*/work/out/args.gn
-            ${{ env.OUT }}/bld/*/work/exports.def
-            ${{ env.OUT }}/bld/*/work/livekit-webrtc*.*
-
-  # The Python SDK (recipes/livekit) and the C++ SDK (recipes/liblivekit), tested with
-  # the server of this run
-  sdk:
-    needs: [server, libwebrtc]
-    if: ${{ !cancelled() }}
-    name: ${{ matrix.recipe }} (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
+          - { recipe: livekit, platform: linux-64, os: ubuntu-latest }
+          - { recipe: livekit, platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { recipe: livekit, platform: osx-arm64, os: macos-15 }
           - { recipe: livekit, platform: osx-64, os: macos-15-intel }
           - { recipe: livekit, platform: win-64, os: windows-2025 }
+          - { recipe: liblivekit, platform: linux-64, os: ubuntu-latest }
+          - { recipe: liblivekit, platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { recipe: liblivekit, platform: osx-arm64, os: macos-15 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@v8
         with:
-          pattern: conda-livekit-{server,libwebrtc*}-${{ matrix.platform }}
+          pattern: conda-livekit-server-${{ matrix.platform }}
           path: ${{ env.OUT }}
           merge-multiple: true
       - name: Build
