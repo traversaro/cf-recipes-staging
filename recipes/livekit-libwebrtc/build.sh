@@ -19,21 +19,21 @@ for t in llvm-ar llvm-nm llvm-objcopy llvm-readelf llvm-strip lld ld.lld ld64.ll
   ln -s "${BUILD_PREFIX}/bin/${t}" "${clang}/bin/${t}"
 done
 if [[ "${os}" == linux ]]; then
-  sysroot=(--sysroot="${CONDA_BUILD_SYSROOT}")
+  sysroot="--sysroot=${CONDA_BUILD_SYSROOT}"
   # the layout of Chromium's own Clang
   triple="$(uname -m)-unknown-linux-gnu"
   mkdir "${clang}/lib/clang/${version}/lib/${triple}"
   ln -s "${BUILD_PREFIX}/lib/clang/${version}/lib/linux/libclang_rt.builtins-$(uname -m).a" \
     "${clang}/lib/clang/${version}/lib/${triple}/libclang_rt.builtins.a"
 else
-  sysroot=()
+  sysroot=  # GN passes -isysroot
   ln -s "${BUILD_PREFIX}/lib/clang/${version}/lib/darwin" "${clang}/lib/clang/${version}/lib/darwin"
 fi
 for t in clang clang++; do
   if [[ "${t}" == clang ]]; then compiler="${CC}"; else compiler="${CXX}"; fi
   cat > "${clang}/bin/${t}" <<EOF
 #!/bin/sh
-exec "$(command -v "${compiler}")" --no-default-config "\$@" ${sysroot[*]} \\
+exec "$(command -v "${compiler}")" --no-default-config "\$@" ${sysroot} \\
   -isystem "${PREFIX}/include" -L"${PREFIX}/lib" -Wno-unused-command-line-argument
 EOF
   chmod +x "${clang}/bin/${t}"
@@ -79,8 +79,8 @@ else
   args+=" mac_deployment_target=\"${MACOSX_DEPLOYMENT_TARGET}\" rtc_include_dav1d_in_internal_decoder_factory=true"
 fi
 gn gen out --script-executable="${BUILD_PREFIX}/bin/python" --args="${args}"
-# a header that field_trials_registry.cc includes, GN does not know that dependency
-ninja -C out experiments:registered_field_trials_header
+# The GN files miss dependencies on generated headers: generate all of them first
+ninja -C out -j"${CPU_COUNT}" $(ninja -C out -t inputs :default | grep -E '^gen/.*\.h$')
 ninja -C out -j"${CPU_COUNT}" :default
 
 # --- shared library -------------------------------------------------------------
