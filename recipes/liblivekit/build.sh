@@ -29,9 +29,11 @@ cmake --build build
 
 if [[ "${run_tests}" == ON ]]; then
   build/bin/livekit_unit_tests
-  # PlatformAudio needs sound devices, upstream's CI does not run these tests either
-  python "${RECIPE_DIR}/tests/with_livekit_server.py" \
-    build/bin/livekit_integration_tests --gtest_filter='-PlatformAudioIntegrationTest.*'
+  # Not run:
+  # * PlatformAudio needs sound devices, upstream's CI does not run these tests either
+  # * ServerDeletedRoom calls the LiveKit CLI (lk), that is not on conda-forge
+  python "${RECIPE_DIR}/tests/with_livekit_server.py" build/bin/livekit_integration_tests \
+    --gtest_filter='-PlatformAudioIntegrationTest.*:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally'
 fi
 
 cmake --install build

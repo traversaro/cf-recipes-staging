@@ -34,7 +34,8 @@ for t in clang clang++; do
   cat > "${clang}/bin/${t}" <<EOF
 #!/bin/sh
 exec "$(command -v "${compiler}")" --no-default-config "\$@" ${sysroot} \\
-  -isystem "${PREFIX}/include" -L"${PREFIX}/lib" -Wno-unused-command-line-argument
+  -isystem "${PREFIX}/include" -L"${PREFIX}/lib" -Wl,-rpath,"${PREFIX}/lib" \\
+  -Wno-unused-command-line-argument
 EOF
   chmod +x "${clang}/bin/${t}"
 done

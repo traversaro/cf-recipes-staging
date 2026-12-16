@@ -19,7 +19,14 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # fixed by `livekit-server --dev`
-URL, KEY, SECRET = "ws://127.0.0.1:7880", "devkey", "secret"
+URL, KEY, SECRET = "ws://localhost:7880", "devkey", "secret"
+# The first option as upstream's CI. The limit (20) is new in livekit-server 1.14, a test
+# of the C++ SDK publishes more tracks.
+CONFIG = """
+enable_participant_data_blob: true
+limit:
+  max_data_tracks_per_participant: 0
+"""
 
 
 def b64(data):
@@ -28,7 +35,8 @@ def b64(data):
 
 def token(room, identity, **claims):
     now = int(time.time())
-    grants = dict(roomJoin=True, room=room, canPublish=True, canSubscribe=True, canPublishData=True)
+    grants = dict(roomJoin=True, room=room, canPublish=True, canSubscribe=True, canPublishData=True,
+                  canUpdateOwnMetadata=True)
     claims.update(iss=KEY, sub=identity, nbf=now - 60, exp=now + 36000, video=grants)
     message = b64(b'{"alg":"HS256","typ":"JWT"}') + b"." + b64(json.dumps(claims).encode())
     signature = hmac.new(SECRET.encode(), message, hashlib.sha256).digest()
@@ -69,8 +77,7 @@ env = dict(
 with open("livekit-server.log", "w") as log:
     server = subprocess.Popen(
         # --bind: by default also IPv6, that containers may not have
-        ["livekit-server", "--dev", "--bind", "127.0.0.1",
-         "--config-body", "enable_participant_data_blob: true"],
+        ["livekit-server", "--dev", "--bind", "127.0.0.1", "--config-body", CONFIG],
         stdout=log, stderr=subprocess.STDOUT)
     try:
         for _ in range(60):
