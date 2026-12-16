@@ -42,9 +42,9 @@ jobs:
       - id: decide
         shell: bash
         run: |
-          # On a PR update compare with the previously tested head (the PR as a
-          # whole always touches every recipe); new PRs build everything.
-          before="${{ github.event.before }}"
+          # On a PR update compare with the previously tested head, on a new PR with
+          # its base. Use workflow_dispatch to test changes of this workflow itself.
+          before="${{ github.event.before || github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             r="${{ inputs.recipes }}"
@@ -54,7 +54,7 @@ jobs:
           elif [[ "${{ github.event_name }}" == "pull_request" && -n "$before" ]] && git cat-file -e "$before" 2>/dev/null; then
             files=$(git diff --name-only "$before" "$head")
             echo "$files"
-            common=$(grep -E '^(\.github|scripts|ci)/' <<< "$files" || true)
+            common=$(grep -E '^(\.github/actions|scripts|ci)/' <<< "$files" || true)
             g=$([[ -n "$common" ]] || grep -qE '^recipes/(ggml|llama\.cpp|whisper\.cpp)/' <<< "$files" && echo true || echo false)
             m=$([[ -n "$common" ]] || grep -qE '^recipes/mujoco/' <<< "$files" && echo true || echo false)
             c=$([[ -n "$common" ]] || grep -qE '^recipes/(libuno|casadi)/' <<< "$files" && echo true || echo false)
