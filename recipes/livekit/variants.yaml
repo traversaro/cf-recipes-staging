@@ -1,5 +1,6 @@
 # webrtc-sys has to be compiled with Clang like livekit-libwebrtc: Abseil's types in the
-# interface have attributes that change the calling convention and that GCC ignores
+# interface have attributes that change the calling convention and that GCC and MSVC ignore.
+# On Windows Clang needs the headers and libraries of vs, the default: build.bat selects it.
 c_compiler:
   - if: unix
     then: clang

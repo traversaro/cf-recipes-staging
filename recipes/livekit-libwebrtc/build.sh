@@ -4,6 +4,7 @@ set -euxo pipefail
 case "${target_platform}" in
   linux-64) os=linux cpu=x64 ;;
   linux-aarch64) os=linux cpu=arm64 ;;
+  osx-64) os=mac cpu=x64 ;;
   osx-arm64) os=mac cpu=arm64 ;;
   *) echo "unsupported platform ${target_platform}"; exit 1 ;;
 esac
@@ -110,7 +111,7 @@ else
   frameworks=(AppKit ApplicationServices AudioToolbox AVFoundation CoreAudio CoreFoundation
               CoreGraphics CoreMedia CoreVideo Foundation IOKit IOSurface Metal MetalKit
               OpenGL QuartzCore ScreenCaptureKit Security VideoToolbox)
-  "${clang}/bin/clang++" -dynamiclib -arch arm64 -mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET}" \
+  "${clang}/bin/clang++" -dynamiclib -mmacosx-version-min="${MACOSX_DEPLOYMENT_TARGET}" \
     -isysroot "${CONDA_BUILD_SYSROOT}" -o "${lib}" -install_name "@rpath/${lib}" \
     -Wl,-force_load,out/obj/libwebrtc.a -ObjC -Wl,-exported_symbols_list,exported.list \
     -Wl,-dead_strip -Wl,-rpath,"${PREFIX}/lib" "${libs[@]}" "${frameworks[@]/#/-Wl,-framework,}"

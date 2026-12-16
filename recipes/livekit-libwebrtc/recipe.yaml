@@ -40,6 +40,7 @@ source:
       - patches/build-0002-default-visibility.patch
       - patches/build-0003-system-zlib-without-minizip.patch
       - patches/build-0004-system-libvpx-header.patch
+      - patches/build-0005-windows.patch
   - git: https://chromium.googlesource.com/chromium/src/buildtools
     rev: 17495e454aae81b581e8b3caccbb53054509b280
     depth: 1
@@ -76,11 +77,21 @@ source:
     rev: 82ad4b69cbaf64e26c639061b1712756a9cc5e20
     depth: 1
     target_directory: third_party/perfetto
+  - if: win
+    then:
+      # not on conda-forge for Windows
+      - git: https://chromium.googlesource.com/webm/libvpx.git
+        rev: 31af37b1bd2774d11a932c1cd9a3849328375f64
+        depth: 1
+        target_directory: third_party/libvpx/source/libvpx
+      # only used while compiling, for BoringSSL and libvpx
+      - git: https://chromium.googlesource.com/chromium/deps/nasm.git
+        rev: 525a09a813be0f75b646ee93fc2a31c27b87d722
+        depth: 1
+        target_directory: third_party/nasm
 
 build:
   number: 0
-  # Windows: not done yet, see docs/livekit.md
-  skip: win
 
 outputs:
   - staging:
@@ -90,6 +101,8 @@ outputs:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
         - compiler-rt 23.*
+        - if: win
+          then: clang 23.*
         - ${{ stdlib('c') }}
         - lld
         - llvm-tools
@@ -103,9 +116,10 @@ outputs:
         - ffmpeg
         - libjpeg-turbo
         - libopus
-        - libvpx
         - openh264
         - zlib
+        - if: unix
+          then: libvpx
         - if: linux
           then:
             - alsa-lib
@@ -126,7 +140,7 @@ outputs:
             - xorg-xorgproto
     build:
       script:
-        file: build.sh
+        file: build
         env:
           milestone: ${{ milestone }}
 
@@ -140,10 +154,16 @@ outputs:
       files:
         - lib/liblivekit-webrtc.so.${{ milestone }}
         - lib/liblivekit-webrtc.${{ milestone }}.dylib
+        - Library/bin/livekit-webrtc-${{ milestone }}.dll
     tests:
       - package_contents:
           files:
-            - lib/liblivekit-webrtc${{ "." ~ milestone ~ ".dylib" if osx else ".so." ~ milestone }}
+            - if: linux
+              then: lib/liblivekit-webrtc.so.${{ milestone }}
+            - if: osx
+              then: lib/liblivekit-webrtc.${{ milestone }}.dylib
+            - if: win
+              then: Library/bin/livekit-webrtc-${{ milestone }}.dll
           strict: true
 
   - package:
@@ -156,6 +176,7 @@ outputs:
         - lib/liblivekit-webrtc.so
         - lib/liblivekit-webrtc.dylib
         - lib/livekit-libwebrtc/**
+        - Library/lib/livekit-libwebrtc/**
     requirements:
       run:
         - ${{ pin_subpackage("livekit-libwebrtc" ~ milestone, exact=True) }}
@@ -163,15 +184,21 @@ outputs:
         - ${{ pin_subpackage("livekit-libwebrtc" ~ milestone, upper_bound="x.x.x") }}
     tests:
       - script:
-          - bash tests/test_link.sh ${{ milestone }}
+          - python tests/test_link.py ${{ milestone }}
         files:
           recipe:
-            - tests/test_link.sh
+            - tests/test_link.py
             - tests/test_link.cpp
         requirements:
           run:
             - ${{ compiler('cxx') }}
             - ${{ stdlib('c') }}
+            - python
+            - if: win
+              then:
+                # as livekit-libwebrtc, see recipes/livekit/variants.yaml
+                - clang 23.*
+                - llvm-tools
 
 about:
   homepage: https://github.com/webrtc-sdk/webrtc
@@ -196,6 +223,10 @@ about:
     - third_party/perfetto/LICENSE
     - third_party/pffft/LICENSE
     - third_party/rnnoise/COPYING
+    - if: win
+      then:
+        - third_party/libvpx/source/libvpx/LICENSE
+        - third_party/libvpx/source/libvpx/PATENTS
   repository: https://github.com/webrtc-sdk/webrtc
 
 extra:

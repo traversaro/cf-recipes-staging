@@ -50,12 +50,10 @@ source:
 
 build:
   number: 1
-  # livekit-libwebrtc is not available on Windows yet
-  skip: win
   python:
     # the native library is loaded with ctypes
     version_independent: true
-  script: build.sh
+  script: build
 
 requirements:
   build:
@@ -63,6 +61,8 @@ requirements:
     - ${{ compiler('c') }}
     - ${{ compiler('cxx') }}
     - ${{ compiler('rust') }}
+    - if: win
+      then: clang 23.*
     - cargo-auditable
     - cargo-bundle-licenses
     - libclang

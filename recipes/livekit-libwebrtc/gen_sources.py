@@ -16,6 +16,8 @@ third_party/boringssl/src
 third_party/libsrtp
 third_party/libyuv
 third_party/perfetto
+third_party/libvpx/source/libvpx
+third_party/nasm
 """.split()
 
 ns = {"Str": str}
