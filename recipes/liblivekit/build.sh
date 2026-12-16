@@ -31,9 +31,11 @@ if [[ "${run_tests}" == ON ]]; then
   build/bin/livekit_unit_tests
   # Not run:
   # * PlatformAudio needs sound devices, upstream's CI does not run these tests either
+  # * DefineDuplicateSchemaFails expects that a schema cannot be replaced. The server allows
+  #   it since 1.14.0 (livekit/livekit#5183), upstream tests this release with 1.13.3
   # * ServerDeletedRoom calls the LiveKit CLI (lk), that is not on conda-forge
   python "${RECIPE_DIR}/tests/with_livekit_server.py" build/bin/livekit_integration_tests \
-    --gtest_filter='-PlatformAudioIntegrationTest.*:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally'
+    --gtest_filter='-PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally'
 fi
 
 cmake --install build
