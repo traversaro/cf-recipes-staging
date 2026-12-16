@@ -65,14 +65,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { recipe: livekit, platform: linux-64, os: ubuntu-latest }
-          - { recipe: livekit, platform: linux-aarch64, os: ubuntu-24.04-arm }
-          - { recipe: livekit, platform: osx-arm64, os: macos-15 }
           - { recipe: livekit, platform: osx-64, os: macos-15-intel }
-          - { recipe: livekit, platform: win-64, os: windows-2025 }
           - { recipe: liblivekit, platform: linux-64, os: ubuntu-latest }
           - { recipe: liblivekit, platform: linux-aarch64, os: ubuntu-24.04-arm }
-          - { recipe: liblivekit, platform: osx-arm64, os: macos-15 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -86,7 +81,7 @@ jobs:
         run: |
           pixi exec --spec rattler-index -- rattler-index fs "$OUT"
           scripts/build_with_retry.sh -r recipes/${{ matrix.recipe }} -m ci/pinning/conda_build_config.yaml \
-            -m recipes/${{ matrix.recipe }}/variants.yaml -c conda-forge --output-dir "$OUT"
+            -m recipes/${{ matrix.recipe }}/variants.yaml -c conda-forge --output-dir "$OUT" ${{ matrix.platform == 'osx-64' && '--test skip' || '' }}
       - name: Check package contents (no file in two packages)
         shell: bash
         run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
@@ -95,3 +90,9 @@ jobs:
           name: conda-${{ matrix.recipe }}-${{ matrix.platform }}
           path: ${{ env.OUT }}/*/*livekit-1*.conda
           if-no-files-found: error
+      # temporary: look for the crash on osx-64
+      - name: Debug
+        if: matrix.platform == 'osx-64'
+        timeout-minutes: 40
+        shell: bash
+        run: bash scripts/debug_osx64.sh

@@ -99,7 +99,9 @@ ninja -C out -j"${CPU_COUNT}" :default
 # --- install ----------------------------------------------------------------------
 mkdir -p "${dest}/lib"
 cp out/obj/libwebrtc.a "${dest}/lib/"
-# webrtc-sys takes the preprocessor definitions from these files
-cp out/obj/webrtc.ninja out/obj/modules/desktop_capture/desktop_capture.ninja out/args.gn "${dest}/"
+# webrtc-sys takes the preprocessor definitions from webrtc.ninja and desktop_capture.ninja.
+# Without X11 and PipeWire the second may not exist, and has no other definitions.
+cp out/obj/webrtc.ninja out/args.gn "${dest}/"
+cp out/obj/modules/desktop_capture/desktop_capture.ninja "${dest}/" || cp out/obj/webrtc.ninja "${dest}/desktop_capture.ninja"
 cp LICENSE "${dest}/LICENSE.md"
 ln -s "${source_dir}" "${dest}/include"
