@@ -121,6 +121,8 @@ requirements:
     - if: flutter_engine_mode == "debug"
       then:
         - pyyaml
+        - xkbcomp
+        - xkeyboard-config
         - xorg-xvfb-server
     - git
   host:

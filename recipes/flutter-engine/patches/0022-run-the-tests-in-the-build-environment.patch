@@ -1,4 +1,4 @@
-Description: Run the tests without GPU libraries, pub and window manager
+Description: Run the tests without GPU libraries and pub, with the display of the recipe
 
 diff -ruN a/flutter/testing/run_tests.py b/flutter/testing/run_tests.py
 --- a/flutter/testing/run_tests.py	2026-12-15 23:24:44.701789670 +0100
@@ -30,13 +30,24 @@ diff -ruN a/flutter/testing/run_tests.py b/flutter/testing/run_tests.py
  
 diff -ruN a/flutter/testing/xvfb.py b/flutter/testing/xvfb.py
 --- a/flutter/testing/xvfb.py	2026-12-15 23:24:44.707239148 +0100
-+++ b/flutter/testing/xvfb.py	2026-12-15 23:24:44.721787265 +0100
-@@ -131,8 +131,6 @@
-     print('...OK')
- 
-   # Some ChromeOS tests need a window manager.
--  subprocess.Popen('openbox', stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
--  print('Window manager (openbox) started.')
- 
- 
- def stop_virtual_x(child_build_name):
++++ b/flutter/testing/xvfb.py	2026-12-16 02:41:17.797429371 +0100
+@@ -36,6 +36,9 @@
+         we try running xdisplaycheck from |build_dir| to verify our X
+         connection.
+   """
++  # The recipe starts it, see upstream_tests.sh
++  return
++
+   # We use a pid file to make sure we don't have any xvfb processes running
+   # from a previous test run.
+   stop_virtual_x(child_build_name)
+@@ -139,6 +142,9 @@
+   """Try and stop the virtual X server if one was started with StartVirtualX.
+   When the X server dies, it takes down the window manager with it.
+   If a virtual x server is not running, this method does nothing."""
++  # The recipe starts it, see upstream_tests.sh
++  return
++
+   pid_filename = xvfb_pid_filename(child_build_name)
+   if os.path.exists(pid_filename):
+     xvfb_pid = int(open(pid_filename).read())
