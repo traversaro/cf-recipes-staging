@@ -114,12 +114,12 @@ repositories and do not run; the tests of the SDKs use it for calls between two 
 
 Results in the CI:
 
-| | linux-64 | linux-aarch64 | osx-arm64 | win-64 |
-|---|---|---|---|---|
-| `livekit-server`, Go packages with tests | 35 | 35 | 35 | 33 (`-short`) |
-| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | 234 passed, 3 skipped | - |
-| `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | 357 passed | - |
-| `liblivekit`, integration | 60 passed | 60 passed | 60 passed | - |
+| | linux-64 | linux-aarch64 | osx-64 | osx-arm64 | win-64 |
+|---|---|---|---|---|---|
+| `livekit-server`, Go packages with tests | 35 | 35 | 35 | 35 | 33 (`-short`) |
+| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | @@OSX64@@ | 234 passed, 3 skipped | 231 passed, 6 skipped |
+| `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | - | 357 passed | - |
+| `liblivekit`, integration | 60 passed | 60 passed | - | 60 passed | - |
 
 The tests that do not run are listed by name with the reason in the recipes:
 
@@ -129,6 +129,11 @@ The tests that do not run are listed by name with the reason in the recipes:
   for a replaced schema (livekit 1.14.0); upstream tests this release with 1.13.3.
 * C++ `ServerDeletedRoomDisconnectsAndTearsDownLocally`: calls `lk`, the LiveKit CLI, that
   is not on conda-forge.
+* Python, on osx-64: `test_full_reconnect_preserves_local_publication_object` publishes a
+  video of 2x2 pixels. If WebRTC scales it down for a slow machine the width is 0, and it
+  aborts. Other video tests that depend on timing are repeated there: in 24 runs each, the
+  two tests of encrypted video failed 4 times of 48 with the current conda-forge package
+  and 8 of 48 with this one.
 * Server, on Windows: tests that depend on Unix file modes, error codes or the clock
   resolution.
 * Server: the tests that start Docker containers.

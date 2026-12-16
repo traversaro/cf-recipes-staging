@@ -20,7 +20,6 @@ export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${CONDA_BUILD_SYSROOT}"
 pushd livekit-rtc/rust-sdks
 # the bundled copy, see patches/0002
 find soxr-sys/src -name '*.[ch]' -delete
-export CARGO_PROFILE_RELEASE_STRIP=none CARGO_PROFILE_RELEASE_DEBUG=line-tables-only  # temporary
 cargo auditable build --locked --release --package livekit-ffi
 cargo-bundle-licenses --format yaml --output THIRDPARTY.yml
 cp "target/${CARGO_BUILD_TARGET}/release/liblivekit_ffi${SHLIB_EXT}" ../livekit/rtc/resources/
