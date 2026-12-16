@@ -12,7 +12,7 @@ esac
 # GN ignores CFLAGS and LDFLAGS: let the compiler itself find the host environment.
 # --no-default-config: conda-forge's clang++.cfg points at the environment of the compiler
 clang="${SRC_DIR}/clang"
-version=$("${BUILD_PREFIX}/bin/clang" -dumpversion | cut -d. -f1)
+version=$("${CC}" -dumpversion | cut -d. -f1)
 mkdir -p "${clang}/bin" "${clang}/lib/clang/${version}/lib"
 ln -s "${BUILD_PREFIX}/lib/clang/${version}/include" "${clang}/lib/clang/${version}/include"
 for t in llvm-ar llvm-nm llvm-objcopy llvm-readelf llvm-strip lld ld.lld ld64.lld; do
@@ -30,9 +30,10 @@ else
   ln -s "${BUILD_PREFIX}/lib/clang/${version}/lib/darwin" "${clang}/lib/clang/${version}/lib/darwin"
 fi
 for t in clang clang++; do
+  if [[ "${t}" == clang ]]; then compiler="${CC}"; else compiler="${CXX}"; fi
   cat > "${clang}/bin/${t}" <<EOF
 #!/bin/sh
-exec "${BUILD_PREFIX}/bin/${t}" --no-default-config "\$@" ${sysroot[*]} \\
+exec "$(command -v "${compiler}")" --no-default-config "\$@" ${sysroot[*]} \\
   -isystem "${PREFIX}/include" -L"${PREFIX}/lib" -Wno-unused-command-line-argument
 EOF
   chmod +x "${clang}/bin/${t}"

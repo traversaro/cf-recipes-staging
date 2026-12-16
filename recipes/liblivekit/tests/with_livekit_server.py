@@ -19,7 +19,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # fixed by `livekit-server --dev`
-URL, KEY, SECRET = "ws://localhost:7880", "devkey", "secret"
+URL, KEY, SECRET = "ws://127.0.0.1:7880", "devkey", "secret"
 
 
 def b64(data):
@@ -68,7 +68,9 @@ env = dict(
 
 with open("livekit-server.log", "w") as log:
     server = subprocess.Popen(
-        ["livekit-server", "--dev", "--config-body", "enable_participant_data_blob: true"],
+        # --bind: by default also IPv6, that containers may not have
+        ["livekit-server", "--dev", "--bind", "127.0.0.1",
+         "--config-body", "enable_participant_data_blob: true"],
         stdout=log, stderr=subprocess.STDOUT)
     try:
         for _ in range(60):
