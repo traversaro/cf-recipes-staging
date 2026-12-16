@@ -119,7 +119,9 @@ requirements:
     # with a version: a bare `python` means one build per Python version
     - python >=3.11
     - if: flutter_engine_mode == "debug"
-      then: xorg-xvfb-server
+      then:
+        - pyyaml
+        - xorg-xvfb-server
     - git
   host:
     - gtk3
