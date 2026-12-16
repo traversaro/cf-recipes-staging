@@ -24,8 +24,14 @@ build:
 
 requirements:
   build:
-    # as the upstream Docker image, that is built with CGO_ENABLED=0
-    - ${{ compiler('go-nocgo') }}
+    - if: osx
+      # on macOS github.com/mackerelio/go-osstat reads the CPU usage with cgo
+      then:
+        - ${{ compiler('go-cgo') }}
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+      # as the upstream Docker image, that is built with CGO_ENABLED=0
+      else: ${{ compiler('go-nocgo') }}
     - go-licenses
     # multi-node upstream tests, there is no redis-server for Windows
     - if: unix and build_platform == target_platform
@@ -35,7 +41,7 @@ tests:
   - script:
       - livekit-server --version
       - livekit-server --help
-      - python test_server.py
+      - python tests/test_server.py
     files:
       recipe:
         - tests/test_server.py

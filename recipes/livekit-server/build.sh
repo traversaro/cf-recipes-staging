@@ -6,6 +6,8 @@ go-licenses save ./cmd/server --save_path library_licenses
 go build -v -trimpath -ldflags "-s -w" -o "${PREFIX}/bin/livekit-server" ./cmd/server
 
 if [[ "${build_platform}" == "${target_platform}" ]]; then
+  # like upstream's `mage test`, the default on macOS is too low
+  ulimit -Sn 10000
   # The multi-node tests use a Redis server on the default port
   redis-server --save "" --port 6379 &
   redis_pid=$!

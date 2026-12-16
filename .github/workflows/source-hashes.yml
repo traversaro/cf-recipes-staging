@@ -18,6 +18,17 @@ jobs:
             https://github.com/ocornut/imgui/archive/b48d1afbe8ee8b238e2961dc363a949dd7304e23.tar.gz \
             https://github.com/epezent/implot/archive/524f9fcd48d76c13fdf94c5ffbba8787a1ff7e39.tar.gz \
             https://github.com/cvanaret/Uno/archive/refs/tags/v2.9.3.tar.gz \
+            https://github.com/webrtc-sdk/webrtc/archive/51c367e209f8f12b39bd8dd0ca70bf588f42cb48.tar.gz \
+            https://github.com/webrtc-sdk/build/archive/d2fe8a958bfecec159f7a478ba487e41dd635a13.tar.gz \
+            https://github.com/webrtc-sdk/webrtc/archive/aaeeee8077eb0a4cad1c9494e9c6433c751ef663.tar.gz \
+            https://github.com/webrtc-sdk/build/archive/be1a8f6dcd7df7e46320192c5e2f364e50d79bbf.tar.gz \
+            https://github.com/livekit/python-sdks/archive/refs/tags/rtc-v1.3.0.tar.gz \
+            https://github.com/livekit/client-sdk-cpp/archive/refs/tags/v1.9.0.tar.gz \
+            https://github.com/livekit/rust-sdks/archive/c0de3bc4c1c129b1e5a420f80bbffa0b4595396c.tar.gz \
+            https://github.com/livekit/rust-sdks/archive/1a477bc422c6890537b3bcdb017f0ac094d49661.tar.gz \
+            https://github.com/livekit/protocol/archive/9522c5ac7a1d89ffccca4c48ccb51fcf5977a990.tar.gz \
+            https://github.com/livekit/protocol/archive/462a90c7dc5fb3e17eea463e3adead5c3b17fa34.tar.gz \
+            https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v1.9.0/data/welcome.wav \
             ; do
             echo "$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)  $url"
           done
