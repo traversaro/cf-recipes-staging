@@ -19,11 +19,17 @@ before being proposed to `conda-forge/staged-recipes` or to the feedstocks.
 | [`recipes/emscripten`](recipes/emscripten), [`binaryen`](recipes/binaryen) | 3.1.70, 5.0.3 / 127 | branches of the feedstocks | versions needed by Flutter and Pyodide |
 | [`recipes/libuno`](recipes/libuno) | 2.9.3 | staged-recipes (new feedstock `libuno`, Uno#600) | builds + C API solve test on the 4 platforms |
 | [`recipes/casadi`](recipes/casadi) | 3.8.2 | casadi-feedstock (supersedes #147) | split outputs, abi3, `casadi-uno`; all output tests pass on the 4 platforms |
+| [`recipes/livekit-server`](recipes/livekit-server) | 1.14.0 | staged-recipes (new feedstock) | LiveKit media server, see [docs/livekit.md](docs/livekit.md) |
+| [`recipes/livekit-libwebrtc`](recipes/livekit-libwebrtc), [`livekit-libwebrtc-144`](recipes/livekit-libwebrtc-144) | 150.0, 144.0 | staged-recipes (new feedstock, with a branch) | WebRTC from source for the LiveKit SDKs; not on Windows |
+| [`recipes/livekit`](recipes/livekit) | 1.3.0 | livekit-feedstock | Python SDK without prebuilt libraries; not on Windows yet |
+| [`recipes/liblivekit`](recipes/liblivekit) | 1.9.0 | staged-recipes (new feedstock) | C++ SDK; not on Windows yet |
 
 ## CI
 
 `.github/workflows/flutter.yml` builds Flutter, Pyodide and flet, on the `flutter*`
 branches and on demand.
+
+`.github/workflows/livekit.yml` builds the LiveKit recipes on pull requests and on demand.
 
 `.github/workflows/build.yml` builds, per platform (linux-64, linux-aarch64,
 osx-arm64, win-64):

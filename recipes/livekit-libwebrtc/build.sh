@@ -56,6 +56,7 @@ export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig"
 # --- configure and build ----------------------------------------------------
 # The options of webrtc-sys/libwebrtc/build_<os>.sh, except for
 # * the toolchain and the system libraries
+# * rtc_system_openh264: not set, the system library already replaces the bundled one
 # * use_custom_libcxx: upstream uses Chromium's libc++ because its static library is
 #   linked with any version of libstdc++; here both sides use the same one
 # * Rust, that upstream does not link in the library either
@@ -71,7 +72,7 @@ args="
   rtc_include_tests=false rtc_build_tools=false rtc_build_examples=false
   rtc_enable_protobuf=false
   rtc_libvpx_build_vp9=true enable_libaom=true
-  rtc_use_h264=true rtc_system_openh264=true rtc_use_h265=true
+  rtc_use_h264=true rtc_use_h265=true
 "
 if [[ "${os}" == linux ]]; then
   args+=" use_sysroot=false use_llvm_libatomic=false rtc_use_pipewire=true rtc_use_x11=true"

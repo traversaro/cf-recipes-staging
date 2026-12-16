@@ -38,6 +38,7 @@ source:
       - patches/build-0001-livekit-disable-crel.patch
       - patches/build-0002-default-visibility.patch
       - patches/build-0003-system-zlib-without-minizip.patch
+      - patches/build-0004-system-libvpx-header.patch
   - git: https://chromium.googlesource.com/chromium/src/buildtools
     rev: 17495e454aae81b581e8b3caccbb53054509b280
     depth: 1
