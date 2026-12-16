@@ -24,6 +24,7 @@ source:
     patches:
       - patches/rust-0001-link-shared-webrtc.patch
       - patches/rust-0002-system-soxr.patch
+      - patches/rust-0003-macos-install-name.patch
   - url: https://github.com/livekit/protocol/archive/462a90c7dc5fb3e17eea463e3adead5c3b17fa34.tar.gz
     sha256: 494e7f12e53d507b5849072a2c24ab96131289afb5307fe83a9d5b73f662a2f2
     target_directory: client-sdk-rust/livekit-protocol/protocol
@@ -71,6 +72,8 @@ requirements:
     - openssl
     - soxr
     - spdlog
+    - if: osx
+      then: libiconv
     - if: linux
       then:
         - glib
@@ -101,9 +104,17 @@ tests:
         - livekit_ffi
   - script:
       - cmake-package-check LiveKit --targets LiveKit::livekit
+      - cmake -S tests/consumer -B build -G Ninja $CMAKE_ARGS
+      - cmake --build build
+      - ./build/consumer
+    files:
+      recipe:
+        - tests/consumer/
     requirements:
       run:
+        - cmake
         - cmake-package-check
+        - ninja
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
 

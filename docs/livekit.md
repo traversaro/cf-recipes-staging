@@ -115,12 +115,21 @@ The recipes build only if these pass:
 | `livekit-server` | The whole Go test suite with a Redis server, including the tests with several nodes; then the package is started and asked for a room. On Windows the `-short` suite. |
 | `livekit-libwebrtc` | Link and run a program that creates a peer connection factory. Upstream's unit tests need another ~50 repositories; the SDK tests cover it. |
 | `livekit` | All of `tests/rtc` and `livekit-rtc/tests`, against `livekit-server`. |
-| `liblivekit` | Unit and integration tests, against `livekit-server`. |
+| `liblivekit` | Unit and integration tests, against `livekit-server`; then a program is built with the package and started. |
+
+Results in the CI:
+
+| | linux-64 | linux-aarch64 | osx-arm64 | win-64 |
+|---|---|---|---|---|
+| `livekit-server`, Go packages with tests | 35 | 35 | 35 | 33 (`-short`) |
+| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | 234 passed, 3 skipped | - |
+| `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | 357 passed | - |
+| `liblivekit`, integration | 60 passed | 60 passed | 60 passed | - |
 
 The tests that do not run are listed by name with the reason in the recipes:
 
-* C++ `PlatformAudio*`: the CI machines have no sound devices. The same tests of the
-  Python SDK skip themselves.
+* C++ `PlatformAudioIntegrationTest.*`: needs sound devices. The unit tests and the Python
+  tests for them skip themselves on Linux, and run on macOS.
 * C++ `DefineDuplicateSchemaFails`: expects an error that the server no longer returns
   for a replaced schema (livekit 1.14.0); upstream tests this release with 1.13.3.
 * C++ `ServerDeletedRoomDisconnectsAndTearsDownLocally`: calls `lk`, the LiveKit CLI, that
@@ -156,8 +165,12 @@ The tests that do not run are listed by name with the reason in the recipes:
    missing licence texts of the current package can be fixed on their own.
 4. `liblivekit`.
 
-Upstream: the CMake options of `0001-use-system-dependencies.patch` to
-`client-sdk-cpp`, the shared library support to `rust-sdks`.
+Upstream:
+
+* `client-sdk-cpp`: the CMake options of `0001-use-system-dependencies.patch`.
+* `rust-sdks`: shared WebRTC, system libsoxr, and the install name on macOS. Without the
+  last one `liblivekit.dylib` loads `liblivekit_ffi.dylib` from the build directory.
+* `livekit`: the two tests that depend on timing.
 
 ## To decide
 

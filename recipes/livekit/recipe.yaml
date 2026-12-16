@@ -25,6 +25,7 @@ source:
     patches:
       - patches/0001-link-shared-webrtc.patch
       - patches/0002-system-soxr.patch
+      - patches/0004-macos-install-name.patch
   - url: https://github.com/livekit/protocol/archive/9522c5ac7a1d89ffccca4c48ccb51fcf5977a990.tar.gz
     sha256: f3e42ca135b47edde29cfb5eb2cbadd687ee54bbf99ac7cac26be2a06c9b4d8a
     target_directory: livekit-rtc/rust-sdks/livekit-protocol/protocol
@@ -76,6 +77,8 @@ requirements:
     - wheel
     - livekit-libwebrtc-devel ${{ libwebrtc_milestone }}.*
     - soxr
+    - if: osx
+      then: libiconv
     - if: linux
       then:
         - glib
