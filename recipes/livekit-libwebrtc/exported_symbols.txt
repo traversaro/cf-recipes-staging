@@ -1,0 +1,21 @@
+# What the library exports: the C++ interface used by webrtc-sys, as mangled names.
+# BoringSSL, perfetto, libsrtp, ... stay private, so that they do not interfere with
+# the libraries of the application (e.g. OpenSSL).
+# N, NK, ...: functions and methods; TV, TI, TS, TT: vtables and type information;
+# Th, Tv: thunks; GVZN: guard variables
+_ZN6webrtc*
+_ZNK6webrtc*
+_ZNO6webrtc*
+_ZNR6webrtc*
+_ZNKR6webrtc*
+_ZT[VIST]N6webrtc*
+_ZTh*N6webrtc*
+_ZTh*NK6webrtc*
+_ZTv*N6webrtc*
+_ZTv*NK6webrtc*
+_ZGVZN6webrtc*
+# Chromium's Abseil has no inline namespace with a version, as conda-forge's libabseil
+# has (absl::lts_...): the names never clash
+_ZN4absl*
+_ZNK4absl*
+_ZT[VIST]N4absl*

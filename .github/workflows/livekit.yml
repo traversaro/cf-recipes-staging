@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   RATTLER_BUILD_ENABLE_GITHUB_INTEGRATION: "true"
   RATTLER_BUILD_COLOR: "always"
@@ -53,5 +49,37 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: conda-livekit-server-${{ matrix.platform }}
+          path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  # WebRTC from source, about 2300 C++ files
+  libwebrtc:
+    name: livekit-libwebrtc (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-arm64, os: macos-15 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: ${{ env.OUT }}
+          key: livekit-libwebrtc-${{ matrix.platform }}-${{ hashFiles('recipes/livekit-libwebrtc/**') }}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          scripts/build_with_retry.sh -r recipes/livekit-libwebrtc -m ci/pinning/conda_build_config.yaml \
+            -c conda-forge --output-dir "$OUT"
+          rm -rf "$OUT"/bld "$OUT"/src_cache
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-livekit-libwebrtc-${{ matrix.platform }}
           path: ${{ env.OUT }}/*/*.conda
           if-no-files-found: error

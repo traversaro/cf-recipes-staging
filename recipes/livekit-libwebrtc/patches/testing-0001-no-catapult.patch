@@ -1,0 +1,14 @@
+Do not need the 700 MB of third_party/catapult to configure the build
+
+diff --git a/BUILD.gn b/BUILD.gn
+index 83538d4..bd17152 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -78,7 +78,6 @@ group("run_perf_test") {
+ 
+   data_deps = [
+     ":test_scripts_shared",
+-    "//third_party/catapult/tracing:convert_chart_json",
+   ]
+ 
+   if (is_android) {
