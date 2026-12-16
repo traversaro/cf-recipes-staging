@@ -35,23 +35,20 @@ run() { pixi run --manifest-path "$P/../../../pixi.toml" "$@"; }
 set +x
 export PYTHONFAULTHANDLER=1 LK_LOG=1
 tests=(
-  "tests/rtc/test_e2e.py::test_video_frame_metadata"
-  "tests/rtc/test_e2e.py::test_full_reconnect_preserves_local_publication_object"
   "livekit-rtc/tests/test_e2ee_per_participant.py"
-  "livekit-rtc/tests/test_e2ee_shared_key.py"
-  "livekit-rtc/tests/test_change_video_quality.py"
+  "livekit-rtc/tests/test_e2ee.py livekit-rtc/tests/test_e2ee_per_participant.py livekit-rtc/tests/test_e2ee_shared_key.py"
 )
 mkdir -p /tmp/logs
-for k in $(seq 1 12); do
+for k in $(seq 1 45); do
   for t in "${tests[@]}"; do
     n=$(basename "$t" | tr ':' '_'); log=/tmp/logs/$n.$k
-    run python tests/with_livekit_server.py pytest -v -s --timeout=120 "$t" > "$log" 2>&1
+    run python tests/with_livekit_server.py pytest -v -s --timeout=120 $t > "$log" 2>&1
     echo "RESULT $n $k status=$? $(grep -oE '[0-9]+ (passed|failed).*s' "$log" | tail -1) $(grep -m1 'Check failed' "$log")"
   done
   uptime
 done
 for log in /tmp/logs/*; do
-  if grep -qE " failed|Fatal|Check failed" "$log"; then
+  if grep -qE "Fatal|Check failed" "$log"; then
     echo "##### $log"; grep -vE "duplicate codecs|_pytest|pluggy|asyncio/" "$log" | cut -c1-330 | tail -90
   fi
 done
