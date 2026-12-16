@@ -128,6 +128,9 @@ The tests that do not run are listed by name with the reason in the recipes:
 * Server, on Windows: tests that depend on Unix file modes, error codes or the clock
   resolution.
 * Server: the tests that start Docker containers.
+* Server: `TestFirstAnswerMissedDuringICERestart` and `TestForwardSampleBuffer_Concurrent`
+  depend on timing. With the unmodified upstream sources they failed in 2 of 8 runs and, on
+  a loaded machine, in 74 of 600.
 
 ## Review comments that shaped the recipes
 

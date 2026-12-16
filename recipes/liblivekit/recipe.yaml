@@ -62,7 +62,9 @@ requirements:
         - python >=3.11
   host:
     - livekit-libwebrtc-devel ${{ libwebrtc_milestone }}.*
+    - fmt
     - gtest
+    - libabseil
     - libcurl
     - libprotobuf
     - nlohmann_json
@@ -80,6 +82,10 @@ requirements:
     # upstream does not promise a stable ABI, and the library has no SOVERSION
     - ${{ pin_subpackage("liblivekit", upper_bound="x.x.x") }}
   ignore_run_exports:
+    from_package:
+      # only their headers and .pc files are used
+      - glib
+      - zlib
     by_name:
       # only for the tests
       - gtest

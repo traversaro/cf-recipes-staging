@@ -12,8 +12,11 @@ if [[ "${build_platform}" == "${target_platform}" ]]; then
   redis-server --save "" --port 6379 &
   redis_pid=$!
   trap 'kill ${redis_pid}' EXIT
+  # Skipped: two tests that depend on timing, and fail now and then also with the
+  # unmodified sources outside of conda-build
+  flaky='TestFirstAnswerMissedDuringICERestart|TestForwardSampleBuffer_Concurrent'
   # not ./..., that also matches the Go module cache of the recipe
-  go test -count=1 -timeout=20m $(go list ./pkg/... ./test/... | grep -v /pkg/service)
+  go test -count=1 -timeout=20m -skip "${flaky}" $(go list ./pkg/... ./test/... | grep -v /pkg/service)
   # these also have tests that start containers, there is no Docker here
   go test -count=1 -timeout=20m ./pkg/service/... -docker=false
 fi
