@@ -47,17 +47,15 @@ source:
       - patches/webrtc/0001-livekit-add-deps.patch
       - patches/webrtc/0002-livekit-ssl-verify-callback.patch
       - patches/webrtc/0003-livekit-external-audio-source.patch
-      - patches/webrtc/0004-livekit-pipewire-libstdcxx.patch
-      - patches/webrtc/0005-build-with-libstdcxx.patch
-      - patches/webrtc/0006-macos-objc.patch
+      - patches/webrtc/0004-build-with-libstdcxx.patch
+      - patches/webrtc/0005-macos-objc.patch
   # pinned by its DEPS file, see webrtc_sources.py
   - url: https://github.com/webrtc-sdk/build/archive/be1a8f6dcd7df7e46320192c5e2f364e50d79bbf.tar.gz
     sha256: 93a285ce9e98124a7cb181f0dfbeb93c514011c683bdf9e6c591bd040e0f9691
     target_directory: webrtc/build
     patches:
       - patches/webrtc/build-0001-livekit-disable-crel.patch
-      - patches/webrtc/build-0002-system-zlib-without-minizip.patch
-      - patches/webrtc/build-0003-system-libvpx-header.patch
+      - patches/webrtc/build-0002-system-libvpx-header.patch
   - git: https://chromium.googlesource.com/chromium/src/buildtools
     rev: aec4f3c79e5af648386819cbe7f6e67206385ece
     depth: 1
@@ -140,39 +138,29 @@ requirements:
     - aom
     - dav1d-devel
     - ffmpeg
-    - libjpeg-turbo
     - libopus
     - openh264
-    - zlib
     - if: unix
       then: libvpx
     - if: osx
       then: libiconv
     - if: linux
       then:
+        # only the headers of glib are used, gio-2.0.pc requires zlib
         - glib
-        - libdrm
-        - libgbm
-        - xorg-libx11
-        - xorg-libxcomposite
-        - xorg-libxdamage
-        - xorg-libxext
-        - xorg-libxfixes
-        - xorg-libxrandr
-        - xorg-libxtst
-        - xorg-xorgproto
-        # loaded with dlopen() for audio, screen capture and the hardware video codecs
+        - zlib
+        # loaded with dlopen() for audio and the hardware video codecs
         - alsa-lib
-        - libegl-devel
-        - libgl-devel
         - libva
-        - pipewire
         - pulseaudio-client
     - spdlog
   run_exports:
     # upstream does not promise a stable ABI, and the library has no SOVERSION
     - ${{ pin_subpackage("liblivekit", upper_bound="x.x.x") }}
   ignore_run_exports:
+    from_package:
+      - glib
+      - zlib
     by_name:
       # only for the tests
       - gtest

@@ -26,7 +26,7 @@ echo 1700000000 > build\util\LASTCHANGE.committime
 mkdir third_party\ffmpeg
 type nul > third_party\ffmpeg\BUILD.gn
 python build\linux\unbundle\replace_gn_files.py --system-libraries ^
-  dav1d ffmpeg libaom libjpeg openh264 opus zlib
+  dav1d ffmpeg libaom libjpeg openh264 opus
 if errorlevel 1 exit /b 1
 
 :: --- configure and build ---------------------------------------------------------
@@ -60,6 +60,7 @@ mkdir out
   echo enable_libaom=true
   echo rtc_use_h264=true
   echo rtc_use_h265=true
+  echo libyuv_disable_jpeg=true
 ) > out\args.gn
 gn gen out --script-executable="%BUILD_PREFIX%\python.exe"
 if errorlevel 1 exit /b 1

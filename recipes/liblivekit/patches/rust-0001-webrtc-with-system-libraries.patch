@@ -1,45 +1,20 @@
-Link the libraries of the system that WebRTC is compiled with
+Link the codecs of the system that WebRTC is compiled with
 
-Upstream's libwebrtc has bundled copies of the codecs. It calls the X11, libdrm and libgbm
-functions through wrappers that dlopen() the libraries, here they are linked.
+Upstream's libwebrtc has bundled copies of them.
 
 --- a/webrtc-sys/build.rs
 +++ b/webrtc-sys/build.rs
-@@ -134,6 +134,22 @@
+@@ -134,6 +134,13 @@
  
      // Link webrtc library
      println!("cargo:rustc-link-lib=static=webrtc");
-+    // and the system libraries that it was compiled with
-+    let mut libraries = vec![
-+        "aom", "dav1d", "libavcodec", "libavutil", "libjpeg", "openh264", "opus", "zlib",
-+    ];
-+    if target_os != "windows" {
-+        libraries.push("vpx");
-+    }
-+    if target_os == "linux" {
-+        libraries.extend([
-+            "gbm", "gio-2.0", "libdrm", "x11", "xcomposite", "xdamage", "xext", "xfixes", "xrandr",
-+            "xtst",
-+        ]);
-+    }
-+    for library in libraries {
++    // and the system codecs that it was compiled with
++    for library in ["aom", "dav1d", "libavcodec", "libavutil", "openh264", "opus"] {
 +        pkg_config::probe_library(library).unwrap();
++    }
++    if target_os != "windows" {
++        pkg_config::probe_library("vpx").unwrap();
 +    }
      match target_os.as_str() {
          "windows" => {
              println!("cargo:rustc-link-lib=dylib=msdmo");
-@@ -187,14 +203,6 @@
-                 }
-             }
- 
--            add_lazy_load_so(
--                &mut builder,
--                "desktop_capturer",
--                ["drm", "gbm", "X11", "Xfixes", "Xdamage", "Xrandr", "Xcomposite", "Xext"]
--                    .map(String::from)
--                    .to_vec(),
--            );
--
-             let x86 = target_arch == "x86_64" || target_arch == "i686";
-             let arm = target_arch == "aarch64" || target_arch.contains("arm");
- 

@@ -55,7 +55,9 @@ echo 0 > build/util/LASTCHANGE.committime
 # * abseil-cpp: Chromium has no GN files for a system copy that cover what WebRTC uses
 # * boringssl: WebRTC also uses functions that OpenSSL does not have
 # * libsrtp: a fork; libyuv, perfetto, pffft, rnnoise: not on conda-forge
-unbundle=(dav1d ffmpeg libaom libjpeg libvpx openh264 opus zlib)
+# * protobuf and zlib: only for protoc, that is used while compiling
+# libjpeg is not used (see below), but GN reads its files; they are in another repository
+unbundle=(dav1d ffmpeg libaom libjpeg libvpx openh264 opus)
 mkdir third_party/ffmpeg && touch third_party/ffmpeg/BUILD.gn  # a separate repository
 python build/linux/unbundle/replace_gn_files.py --system-libraries "${unbundle[@]}"
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig"
@@ -67,6 +69,8 @@ export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig"
 # * use_custom_libcxx: upstream uses Chromium's libc++ because its library is linked
 #   with any version of libstdc++; here both sides use the same one
 # * Rust, that upstream does not link in the library either
+# * X11, PipeWire and JPEG: only used by the capture of screens and cameras, that
+#   livekit-ffi does not offer. The linker would drop this code.
 args="
   is_debug=false symbol_level=0 treat_warnings_as_errors=false
   target_os=\"${os}\" target_cpu=\"${cpu}\"
@@ -80,9 +84,10 @@ args="
   rtc_enable_protobuf=false
   rtc_libvpx_build_vp9=true enable_libaom=true
   rtc_use_h264=true rtc_use_h265=true
+  libyuv_disable_jpeg=true
 "
 if [[ "${os}" == linux ]]; then
-  args+=" use_sysroot=false use_llvm_libatomic=false rtc_use_pipewire=true rtc_use_x11=true"
+  args+=" use_sysroot=false use_llvm_libatomic=false rtc_use_pipewire=false rtc_use_x11=false"
 else
   args+=" mac_deployment_target=\"${MACOSX_DEPLOYMENT_TARGET}\" rtc_include_dav1d_in_internal_decoder_factory=true"
 fi

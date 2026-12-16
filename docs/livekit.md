@@ -77,11 +77,12 @@ livekit-server (Go)                          new feedstock
 * **Sources**: the `webrtc-sdk` fork with the patches of LiveKit. Of the ~60 repositories of
   a WebRTC checkout 10 are enough. GitHub sources are archives with a sha256; the others
   are git commits, because googlesource.com archives are not reproducible.
-* **Libraries from conda-forge**: FFmpeg, OpenH264, libvpx, libaom, dav1d, Opus,
-  libjpeg-turbo and zlib. Upstream bundles them; it also opens the X11, libdrm and libgbm
-  libraries with `dlopen()`, here they are linked. Still bundled: Abseil, BoringSSL,
-  libsrtp (a fork), libyuv, perfetto, pffft and rnnoise; `build_webrtc.sh` says why. On
-  Windows also libvpx, that conda-forge does not have there.
+* **Libraries from conda-forge**: FFmpeg, OpenH264, libvpx, libaom, dav1d and Opus.
+  Upstream bundles them. Still bundled: Abseil, BoringSSL, libsrtp (a fork), libyuv,
+  perfetto, pffft and rnnoise; `build_webrtc.sh` says why. On Windows also libvpx, that
+  conda-forge does not have there.
+* **No screen and camera capture**: `livekit-ffi` does not offer it, so X11, PipeWire,
+  libdrm, libgbm and libjpeg are not needed. The linker already dropped this code.
 * Rust only exports the functions of `livekit_ffi`: BoringSSL stays private and cannot clash
   with OpenSSL in the same process.
 * **libstdc++ on both sides**. Since M150 upstream uses Chromium's libc++, because its
