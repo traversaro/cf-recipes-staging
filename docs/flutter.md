@@ -63,7 +63,35 @@ these libraries (emscripten-forge has some).
 
 ## Checks
 
-RESULTS
+The upstream test suites run in CI, in the recipes:
+
+| Recipe | Suites | Passed |
+|---|---|---|
+| `flutter-engine` (debug, both architectures) | 20 C++ programs; `dart:ui` with `flutter_tester` | ENGINECOUNT |
+| `flutter` | framework, `flutter_test`, `flutter_localizations`, `flutter_driver`, `flutter_tools` (general) | 27,000 tests |
+| `pyodide-core` | Pyodide's, with Node.js | all but `tests/known_failures.txt`, that fail in the same way with the official release |
+| `flet`, `flet-web`, `flet-desktop` | flet's | all but those that need other flet extensions |
+
+Not run: the 123 C++ tests that need a GPU API (with Impeller, GL or Vulkan), 4 that
+compare text or emoji with images made with other fonts libraries, 4 whose images are
+for x86_64 (`upstream_tests_excluded.txt` has the list and the reasons); the integration
+tests of `flutter_tools`; the suites for browsers. `flutter test` skips the comparison
+with Flutter's reference images, that it downloads: GOLDENS
+
+**A bug found by these tests.** With libstdc++ instead of the bundled libc++,
+`abs(x)` of a `float` in the engine was the `abs(int)` of C, that is 0 for 0.97. The
+bounds of blurs in rotated or skewed layers were too small (blur cut at the edges), and
+some rounded shapes were wrong. Debian's patch 0002, where our build with libstdc++ comes
+from, hides the warning, so its package probably has the same bug (not checked on its
+binaries, not reported yet). Fixed here: the patch includes `stdlib.h`, not `cstdlib`.
+
+Also checked:
+
+* `flutter create`, `analyze` and `test` of a new app, from a read-only installation and
+  without changes to it. `build web` and `build linux` with the real apps below.
+* `flutter-web-sdk` against Google's: Dart files identical, WebAssembly files within
+  0.05 % in size. `flutter.js` differs (newer esbuild).
+* Real apps: `flet-web` (see [flet.md](flet.md)) and the Linux client of flet.
 
 ## Still prebuilt
 

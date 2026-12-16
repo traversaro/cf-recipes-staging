@@ -26,6 +26,10 @@ export DISPLAY
 session=("${PREFIX}/bin/dbus-run-session" --dbus-daemon="${PREFIX}/bin/dbus-daemon"
   --config-file="${PREFIX}/share/dbus-1/session.conf" --)
 
+# GNOME's settings: upstream's copy for the tests, some machines have none
+export GSETTINGS_BACKEND=memory
+export GSETTINGS_SCHEMA_DIR="${PWD}/${out}/gen/flutter/shell/platform/linux/assets/ubuntu-20.04"
+
 excluded=$(sed -n "/^#/d; s/^\[$(uname -m)\] //; /^\[/d; p" "${here}/upstream_tests_excluded.txt" | paste -sd:)
 while read -r name; do
   mkdir -p "${logs}/${name}"
