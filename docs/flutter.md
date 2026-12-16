@@ -67,21 +67,28 @@ The upstream test suites run in CI, in the recipes:
 
 | Recipe | Suites | Passed |
 |---|---|---|
-| `flutter-engine` (debug, both architectures) | 20 C++ programs; `dart:ui` with `flutter_tester` | ENGINECOUNT |
-| `flutter` | framework, `flutter_test`, `flutter_localizations`, `flutter_driver`, `flutter_tools` (general) | 27,000 tests |
+| `flutter-engine` (debug, both architectures) | 20 C++ programs; `dart:ui` with `flutter_tester` | about 3,500 C++ tests and 49 Dart files, each run twice |
+| `flutter` | framework, `flutter_test`, `flutter_localizations`, `flutter_driver`, `flutter_tools` (general) | about 27,000 tests |
 | `pyodide-core` | Pyodide's, with Node.js | all but `tests/known_failures.txt`, that fail in the same way with the official release |
 | `flet`, `flet-web`, `flet-desktop` | flet's | all but those that need other flet extensions |
 
-Not run: the 123 C++ tests that need a GPU API (with Impeller, GL or Vulkan), 4 that
-compare text or emoji with images made with other fonts libraries, 4 whose images are
+Not run: the 122 C++ tests that need a GPU API (with Impeller, GL or Vulkan), 4 that
+compare text or emoji with images made with other font libraries, 4 whose images are
 for x86_64 (`upstream_tests_excluded.txt` has the list and the reasons); the integration
 tests of `flutter_tools`; the suites for browsers. `flutter test` skips the comparison
-with Flutter's reference images, that it downloads: GOLDENS
+with Flutter's reference images, that it downloads: see below.
+
+**Reference images** (by hand, linux-64, all the tests of the framework that have one).
+With `FREETYPE_PROPERTIES=truetype:interpreter-version=35` all match but six: three that
+fail in the same way with Google's engine, and three rounded shapes with 3 to 26
+different pixels out of 4.3 million. Without it, about 60 differ in rows of pixels at
+the edges of the text. So the cause is FreeType's subpixel hinting, on in conda-forge's
+library: text can look slightly different from an app built with Google's engine.
 
 **A bug found by these tests.** With libstdc++ instead of the bundled libc++,
 `abs(x)` of a `float` in the engine was the `abs(int)` of C, that is 0 for 0.97. The
-bounds of blurs in rotated or skewed layers were too small (blur cut at the edges), and
-some rounded shapes were wrong. Debian's patch 0002, where our build with libstdc++ comes
+bounds of blurs in rotated or skewed layers were too small (blur cut at the edges); the
+code of Impeller's rounded shapes uses `abs` in the same way. Debian's patch 0002, where our build with libstdc++ comes
 from, hides the warning, so its package probably has the same bug (not checked on its
 binaries, not reported yet). Fixed here: the patch includes `stdlib.h`, not `cstdlib`.
 
