@@ -18,7 +18,7 @@ Last-Update: 2026-10-18
    assert(false, "Memory sanitizer is only available on Linux.")
 --- a/build/config/compiler/BUILD.gn
 +++ b/build/config/compiler/BUILD.gn
-@@ -608,6 +608,41 @@
+@@ -608,6 +608,40 @@
      ]
    }
  
@@ -37,13 +37,12 @@ Last-Update: 2026-10-18
 +      "-include",
 +      "cstring",
 +      "-include",
-+      "math.h",
-+      "-include",
 +      "stdlib.h",
 +    ]
-+    # math.h and stdlib.h, not cmath and cstdlib: they put the overloads of abs()
-+    # for floating point in the global namespace too, as libc++ does. Otherwise
-+    # abs(0.9f) is the abs(int) of C, that is 0.
++    # stdlib.h, not cstdlib: it puts the overloads of abs() for floating point in
++    # the global namespace too, as libc++ does. Otherwise abs(0.9f) is the
++    # abs(int) of C, that is 0. (math.h has more than Skia's SkOpts_SetTarget.h
++    # accepts before it.)
 +    # Debian's SPIRV-Headers are newer than the pinned ones, so switches over
 +    # spv:: enums miss cases. Keep the warning, drop the -Werror.
 +    cflags += [ "-Wno-error=switch" ]
