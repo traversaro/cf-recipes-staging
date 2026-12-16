@@ -48,8 +48,11 @@ Three findings shape the design:
   dependencies (flet-dev forks) are locked by commit.
 * Then the same steps as upstream's CI: `flutter build web --wasm` and the font
   post-processing of `flet_cli.utils.web_fonts`.
-WHEELCHECK
-WHEELSIZE
+* Compared with the PyPI wheel: the same files, except Pyodide's two launchers for
+  Windows. flet's own code (`main.dart.wasm`, `main.dart.mjs`) and 72 other files are
+  bit-identical; 30 differ: CanvasKit and the other engine files, Pyodide,
+  `flutter.js`, and `main.dart.js` (same size).
+* Size: 25 MB as `.conda` (30 MB the wheel).
 * Licences: the Flutter build collects the notices of every Dart package and of the
   engine; they are shipped as `THIRD_PARTY_NOTICES`. Some Dart packages are MPL-2.0.
 

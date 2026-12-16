@@ -11,8 +11,11 @@ logs="${SRC_DIR}/test-logs"
 export PYTHONDONTWRITEBYTECODE=1
 failed=()
 
-# a display for the GTK tests; the keyboard files are not where Xvfb looks for them
-Xvfb -displayfd 3 -screen 0 1280x1024x24 -xkbdir "${BUILD_PREFIX}/share/xkeyboard-config-2" \
+# For the GTK tests: a display (the keyboard files are not where Xvfb looks for them;
+# without -noreset it refuses connections for a moment each time that the last client
+# exits) and a D-Bus session, where GTK starts the accessibility bus of at-spi2-core
+Xvfb -displayfd 3 -noreset -screen 0 1280x1024x24 \
+  -xkbdir "${BUILD_PREFIX}/share/xkeyboard-config-2" \
   3> "${SRC_DIR}/display" > "${SRC_DIR}/xvfb.log" 2>&1 &
 xvfb=$!
 trap 'kill "${xvfb}" 2> /dev/null' EXIT
@@ -20,12 +23,14 @@ for _ in $(seq 30); do [[ -s "${SRC_DIR}/display" ]] && break; sleep 1; done
 if [[ ! -s "${SRC_DIR}/display" ]]; then cat "${SRC_DIR}/xvfb.log"; failed+=(Xvfb); fi
 DISPLAY=":$(< "${SRC_DIR}/display")"
 export DISPLAY
+session=("${PREFIX}/bin/dbus-run-session" --dbus-daemon="${PREFIX}/bin/dbus-daemon"
+  --config-file="${PREFIX}/share/dbus-1/session.conf" --)
 
 excluded=$(sed -n "/^#/d; s/^\[$(uname -m)\] //; /^\[/d; p" "${here}/upstream_tests_excluded.txt" | paste -sd:)
 while read -r name; do
   mkdir -p "${logs}/${name}"
   # used by the programs when upstream's runner asks for the list of their tests
-  if GTEST_FILTER="-${excluded}" python flutter/testing/run_tests.py --variant "${variant}" \
+  if GTEST_FILTER="-${excluded}" "${session[@]}" python flutter/testing/run_tests.py --variant "${variant}" \
       --no-skia-gold --quiet --logs-dir "${logs}/${name}" --type engine --engine-filter "${name}"; then
     echo "passed: ${name}"
   else

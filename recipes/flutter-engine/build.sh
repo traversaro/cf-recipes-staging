@@ -111,11 +111,11 @@ ninja -k 50 -C "${out}" -j"${CPU_COUNT}" "${targets[@]}"
 if [[ "${mode}" == debug ]]; then
   mapfile -t tests < <(grep -v '^#' "${RECIPE_DIR}/upstream_tests.txt")
   # the tests of dart:ui; the group of all of them also has a tester with OpenGL
-  ninja -C "${out}" -t targets all | sed -n 's#^\(gen/[^ ]*_test\.dart\.dill\): .*#\1#p' > dart_tests.txt
+  ninja -C "${out}" -t targets all | sed -n 's#^\(gen/[^ ]*_\(test\|helper\)\.dart\.dill\): .*#\1#p' > dart_tests.txt
   ninja -k 50 -C "${out}" -j"${CPU_COUNT}" "${tests[@]}" $(< dart_tests.txt)
   # the runner passes this file on; the ICU data are in the library
   [[ -e "${out}/icudtl.dat" ]] || touch "${out}/icudtl.dat"
-  "${RECIPE_DIR}/upstream_tests.sh" "${out}" || echo "TEMPORARY: failures ignored"
+  "${RECIPE_DIR}/upstream_tests.sh" "${out}"
 fi
 
 # --- install in the layout of Flutter's artifact cache ------------------------

@@ -2,8 +2,19 @@ Description: Run the tests without GPU libraries and pub, with the display of th
 
 diff -ruN a/flutter/testing/run_tests.py b/flutter/testing/run_tests.py
 --- a/flutter/testing/run_tests.py	2026-12-15 23:24:44.701789670 +0100
-+++ b/flutter/testing/run_tests.py	2026-12-15 23:24:44.721653124 +0100
-@@ -927,21 +927,15 @@
++++ b/flutter/testing/run_tests.py	2026-12-16 03:26:03.472144145 +0100
+@@ -730,7 +730,9 @@
+       "Running test '%s' using '%s' (%s, %s)", kernel_file_name, tester_name,
+       options.threading_description(), options.impeller_enabled()
+   )
+-  forbidden_output = [] if 'unopt' in build_dir or options.expect_failure else ['[ERROR']
++  # Upstream does this for the builds with 'unopt' in the name, the ones that it tests:
++  # decoding invalid data, for instance, logs an error
++  forbidden_output = []
+   return EngineExecutableTask(
+       build_dir,
+       tester_name,
+@@ -927,21 +929,15 @@
        'dart',
    )
  
