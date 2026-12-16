@@ -101,7 +101,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: conda-livekit-{server,libwebrtc*}-${{ matrix.platform }}
-          path: ${{ env.OUT }}/${{ matrix.platform }}
+          path: ${{ env.OUT }}
           merge-multiple: true
       - name: Build
         run: |

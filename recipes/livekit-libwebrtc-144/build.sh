@@ -89,9 +89,10 @@ ninja -C out -j"${CPU_COUNT}" :default
 # Upstream only has a static library, linked here as a whole
 symbols="${RECIPE_DIR}/exported_symbols.txt"
 grep -v '^#' "${symbols}" > exported.txt
-# the functions of libyuv that the SDKs call have C names, with a leading _ on macOS
+# the functions of libyuv that the SDKs call have C names
+[[ "${os}" == linux ]] && prefix="" || prefix=_
 "${clang}/bin/llvm-nm" --defined-only --extern-only --format=just-symbols out/obj/third_party/libyuv/libyuv_internal/*.o \
-  | sed 's/^_//' | grep -E '^[A-Z][A-Za-z0-9]+$' | sort -u >> exported.txt
+  | sed -n -E "s/^${prefix}([A-Z][A-Za-z0-9]+)$/\1/p" | sort -u >> exported.txt
 libs=(-laom -lavcodec -lavutil -ldav1d -ljpeg -lopenh264 -lopus -lvpx -lz)
 if [[ "${os}" == linux ]]; then
   lib="liblivekit-webrtc.so.${milestone}" link=liblivekit-webrtc.so
