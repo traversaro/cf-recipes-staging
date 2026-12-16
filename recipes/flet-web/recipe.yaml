@@ -98,6 +98,7 @@ tests:
         - httpx
     files:
       source:
+        - flet-src/client/web/
         - flet-src/sdk/python/packages/flet-web/tests/
 
 about:
