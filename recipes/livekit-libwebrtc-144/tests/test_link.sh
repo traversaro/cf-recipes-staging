@@ -12,4 +12,7 @@ ${CXX} ${CXXFLAGS} -std=c++20 ${defines} -I"${webrtc}/include" -I"${webrtc}/incl
 if [[ "$(uname)" == Linux ]]; then
   ${READELF} -d test_link | grep "liblivekit-webrtc.so.$1"
   ! ${NM} -D --defined-only "${webrtc}/lib/liblivekit-webrtc.so" | grep -E ' (SSL|EVP|CRYPTO|X509)_'
+else
+  # webrtc-sys also uses these classes
+  ${NM} -gU "${webrtc}/lib/liblivekit-webrtc.dylib" | grep -F 'OBJC_CLASS_$_RTCDefaultVideoEncoderFactory'
 fi

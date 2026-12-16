@@ -19,3 +19,6 @@ _ZGVZN6webrtc*
 _ZN4absl*
 _ZNK4absl*
 _ZT[VIST]N4absl*
+# macOS: the Objective-C classes of WebRTC
+OBJC_CLASS_$_RTC*
+OBJC_METACLASS_$_RTC*

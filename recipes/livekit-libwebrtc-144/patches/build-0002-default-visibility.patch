@@ -1,7 +1,7 @@
 Compile with default visibility
 
 webrtc-sys uses classes that are not marked with RTC_EXPORT. What the shared
-library exports is decided when it is linked, see exported_symbols.map
+library exports is decided when it is linked, see exported_symbols.txt
 
 diff --git a/config/gcc/BUILD.gn b/config/gcc/BUILD.gn
 index a659210..6ff9a5f 100644
