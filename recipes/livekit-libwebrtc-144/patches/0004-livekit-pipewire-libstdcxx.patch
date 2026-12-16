@@ -1,0 +1,21 @@
+Build the PipeWire capturer with libstdc++
+
+Origin: livekit/rust-sdks/webrtc-sys/libwebrtc/patches/fix_desktop_capture_compile.patch
+
+diff --git a/modules/desktop_capture/linux/wayland/shared_screencast_stream.cc b/modules/desktop_capture/linux/wayland/shared_screencast_stream.cc
+index 070257f..61fd0c8 100644
+--- a/modules/desktop_capture/linux/wayland/shared_screencast_stream.cc
++++ b/modules/desktop_capture/linux/wayland/shared_screencast_stream.cc
+@@ -71,10 +71,10 @@ constexpr int CursorMetaSize(int w, int h) {
+           w * h * kCursorBpp);
+ }
+ 
+-constexpr PipeWireVersion kDmaBufModifierMinVersion = {.major = 0,
++const PipeWireVersion kDmaBufModifierMinVersion = {.major = 0,
+                                                        .minor = 3,
+                                                        .micro = 33};
+-constexpr PipeWireVersion kDropSingleModifierMinVersion = {.major = 0,
++const PipeWireVersion kDropSingleModifierMinVersion = {.major = 0,
+                                                            .minor = 3,
+                                                            .micro = 40};
+ 

@@ -1,0 +1,120 @@
+schema_version: 1
+
+# To update: the commit of rust-sdks is the client-sdk-rust submodule of the tag, the
+# other two are the submodules of rust-sdks. livekit-libwebrtc-devel has to be the
+# version for WEBRTC_TAG in client-sdk-rust/webrtc-sys/build/src/lib.rs, see its recipe.
+
+context:
+  version: "1.9.0"
+  libwebrtc_milestone: 144
+
+package:
+  # `livekit` is the Python SDK. The library is called liblivekit.
+  name: liblivekit
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/livekit/client-sdk-cpp/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: c838acf4ff09d1c5d2f6860d216f4825834bff16b1db0fc51fa8ff9bf1900a99
+    patches:
+      - patches/0001-use-system-dependencies.patch
+  - url: https://github.com/livekit/rust-sdks/archive/1a477bc422c6890537b3bcdb017f0ac094d49661.tar.gz
+    sha256: 7f1f2769819dad426ac79911ad58d3de28e60f9b07c8c7b7cdeb50514d18784e
+    target_directory: client-sdk-rust
+    patches:
+      - patches/rust-0001-link-shared-webrtc.patch
+      - patches/rust-0002-system-soxr.patch
+  - url: https://github.com/livekit/protocol/archive/462a90c7dc5fb3e17eea463e3adead5c3b17fa34.tar.gz
+    sha256: 494e7f12e53d507b5849072a2c24ab96131289afb5307fe83a9d5b73f662a2f2
+    target_directory: client-sdk-rust/livekit-protocol/protocol
+  # the archives of googlesource.com are not reproducible
+  - git: https://chromium.googlesource.com/libyuv/libyuv
+    rev: 917276084a49be726c90292ff0a6b0a3d571a6af
+    depth: 1
+    target_directory: client-sdk-rust/yuv-sys/libyuv
+  # Git LFS file used by the tests, the archive only has a pointer to it
+  - url: https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v${{ version }}/data/welcome.wav
+    sha256: e5a61a07be0392ac689876d33b92b75dc73442217188ff5d7ed23e7597d1ae98
+    target_directory: lfs
+
+build:
+  number: 0
+  # livekit-libwebrtc is not available on Windows yet
+  skip: win
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ stdlib('c') }}
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ compiler('rust') }}
+    - cargo-bundle-licenses
+    - cmake
+    - libclang
+    - libprotobuf
+    - ninja
+    - pkg-config
+    # upstream integration tests
+    - if: build_platform == target_platform
+      then:
+        - livekit-server
+        - python >=3.11
+  host:
+    - livekit-libwebrtc-devel ${{ libwebrtc_milestone }}.*
+    - gtest
+    - libcurl
+    - libprotobuf
+    - nlohmann_json
+    - openssl
+    - soxr
+    - spdlog
+    - if: linux
+      then:
+        - glib
+        # loaded with dlopen() for the hardware video codecs
+        - libva
+  run_exports:
+    # upstream does not promise a stable ABI, and the library has no SOVERSION
+    - ${{ pin_subpackage("liblivekit", upper_bound="x.x.x") }}
+  ignore_run_exports:
+    by_name:
+      # only for the tests
+      - gtest
+      # in CMakeLists.txt, but not used by the code
+      - openssl
+
+tests:
+  - package_contents:
+      include:
+        - livekit/livekit.h
+      lib:
+        - livekit
+        - livekit_ffi
+  - script:
+      - cmake-package-check LiveKit --targets LiveKit::livekit
+    requirements:
+      run:
+        - cmake-package-check
+        - ${{ compiler('c') }}
+        - ${{ compiler('cxx') }}
+
+about:
+  homepage: https://livekit.io
+  summary: C++ client SDK for LiveKit
+  description: |
+    Client for LiveKit, an open source platform for real-time audio, video and data
+    over WebRTC.
+  license: Apache-2.0 AND BSD-3-Clause
+  license_file:
+    - LICENSE
+    # libyuv is linked statically by the yuv-sys crate
+    - client-sdk-rust/yuv-sys/libyuv/LICENSE
+    - client-sdk-rust/THIRDPARTY.yml
+  documentation: https://docs.livekit.io
+  repository: https://github.com/livekit/client-sdk-cpp
+
+extra:
+  feedstock-name: livekit-client-sdk-cpp
+  recipe-maintainers:
+    - traversaro

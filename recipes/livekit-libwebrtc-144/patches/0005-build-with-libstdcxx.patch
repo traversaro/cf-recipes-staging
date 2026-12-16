@@ -1,0 +1,19 @@
+Compile with Clang and libstdc++
+
+libstdc++ sees Rtx, a nested class with default member initializers, as not default
+constructible inside RtpStreamConfig
+
+diff --git a/call/rtp_config.cc b/call/rtp_config.cc
+index 115912c..7097552 100644
+--- a/call/rtp_config.cc
++++ b/call/rtp_config.cc
+@@ -258,7 +258,8 @@ RtpStreamConfig RtpConfig::GetStreamConfig(size_t index) const {
+   stream_config.raw_payload = raw_payload;
+   if (!rtx.ssrcs.empty()) {
+     RTC_DCHECK_EQ(ssrcs.size(), rtx.ssrcs.size());
+-    auto& stream_config_rtx = stream_config.rtx.emplace();
++    auto& stream_config_rtx =
++        stream_config.rtx.emplace(RtpStreamConfig::Rtx());
+     stream_config_rtx.ssrc = rtx.ssrcs[index];
+     stream_config_rtx.payload_type = rtx.payload_type;
+   }

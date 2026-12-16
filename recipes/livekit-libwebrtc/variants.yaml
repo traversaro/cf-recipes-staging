@@ -1,0 +1,21 @@
+# Chromium is only tested with Clang. On Linux it has the same C++ ABI as the default GCC,
+# the library uses libstdc++.
+c_compiler:
+  - if: unix
+    then: clang
+cxx_compiler:
+  - if: unix
+    then: clangxx
+c_compiler_version:
+  - if: unix
+    then: 23
+cxx_compiler_version:
+  - if: unix
+    then: 23
+# macOS 12.3 for ScreenCaptureKit, as upstream
+c_stdlib_version:
+  - if: osx
+    then: "12.3"
+MACOSX_SDK_VERSION:
+  - if: osx
+    then: "15.2"

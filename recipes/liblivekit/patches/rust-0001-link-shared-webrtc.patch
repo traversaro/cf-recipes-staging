@@ -1,0 +1,50 @@
+Link the shared library of the livekit-libwebrtc conda package
+
+Upstream links a static library with undefined symbols for the X11, libdrm and libgbm
+functions, for which "desktop_capturer" has wrappers that dlopen() the libraries. The
+shared library is linked to them.
+
+diff --git a/livekit-ffi/build.rs b/livekit-ffi/build.rs
+index 29158f3..b77b241 100644
+--- a/livekit-ffi/build.rs
++++ b/livekit-ffi/build.rs
+@@ -45,10 +45,7 @@ fn copy_webrtc_license() {
+ fn configure_linker() {
+     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
+     match target_os.as_str() {
+-        "windows" => {}
+-        "linux" => {
+-            println!("cargo:rustc-link-lib=static=webrtc");
+-        }
++        "windows" | "linux" => {}
+         "android" => {
+             webrtc_sys_build::configure_jni_symbols().unwrap();
+         }
+diff --git a/webrtc-sys/build.rs b/webrtc-sys/build.rs
+index adabf9c..8f4b521 100644
+--- a/webrtc-sys/build.rs
++++ b/webrtc-sys/build.rs
+@@ -133,7 +133,7 @@ fn main() {
+     }
+ 
+     // Link webrtc library
+-    println!("cargo:rustc-link-lib=static=webrtc");
++    println!("cargo:rustc-link-lib=dylib=livekit-webrtc");
+     match target_os.as_str() {
+         "windows" => {
+             println!("cargo:rustc-link-lib=dylib=msdmo");
+@@ -187,14 +187,6 @@ fn main() {
+                 }
+             }
+ 
+-            add_lazy_load_so(
+-                &mut builder,
+-                "desktop_capturer",
+-                ["drm", "gbm", "X11", "Xfixes", "Xdamage", "Xrandr", "Xcomposite", "Xext"]
+-                    .map(String::from)
+-                    .to_vec(),
+-            );
+-
+             let x86 = target_arch == "x86_64" || target_arch == "i686";
+             let arm = target_arch == "aarch64" || target_arch.contains("arm");
+ 

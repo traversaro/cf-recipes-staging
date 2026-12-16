@@ -14,6 +14,7 @@ if errorlevel 1 exit /b 1
 set "SKIP=TestLoadTURNSecrets|TestTURNCredentialsFile|TestBufferFECRecoversDroppedPacket|TestBufferBaseFECRecovery|TestEncoderGroupBoundaries/stale|Test_RTPStatsReceiver_UpdateFEC|TestAgent/an_attempt_follows_the_one"
 go test -short -count=1 -timeout=20m -skip "%SKIP%" ./pkg/rtc/... ./pkg/routing/... ./pkg/sfu/... ./pkg/agent/... ./pkg/config/... ./pkg/utils/... ./pkg/telemetry/...
 if errorlevel 1 exit /b 1
-:: this package also has tests that start containers, there is no Docker here
-go test -short -count=1 -timeout=20m ./pkg/service/... -docker=false
+:: this package also has tests that start containers, there is no Docker here. The skipped
+:: test expects an error code that Windows does not use (WSAEACCES instead of EACCES).
+go test -short -count=1 -timeout=20m -skip "TestNoBroadcastRelayAddressGenerator" ./pkg/service/... -docker=false
 if errorlevel 1 exit /b 1

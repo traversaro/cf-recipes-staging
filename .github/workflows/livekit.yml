@@ -54,16 +54,14 @@ jobs:
 
   # WebRTC from source, about 2300 C++ files
   libwebrtc:
-    name: livekit-libwebrtc (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.recipe }} (${{ matrix.platform }})
+    runs-on: ${{ matrix.platform == 'linux-aarch64' && 'ubuntu-24.04-arm' || matrix.platform == 'osx-arm64' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { platform: linux-64, os: ubuntu-latest }
-          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
-          - { platform: osx-arm64, os: macos-15 }
+        recipe: [livekit-libwebrtc, livekit-libwebrtc-144]
+        platform: [linux-64, linux-aarch64, osx-arm64]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -71,15 +69,49 @@ jobs:
         id: cache
         with:
           path: ${{ env.OUT }}
-          key: livekit-libwebrtc-${{ matrix.platform }}-${{ hashFiles('recipes/livekit-libwebrtc/**') }}
+          key: ${{ matrix.recipe }}-${{ matrix.platform }}-${{ hashFiles(format('recipes/{0}/**', matrix.recipe)) }}
       - name: Build
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          scripts/build_with_retry.sh -r recipes/livekit-libwebrtc -m ci/pinning/conda_build_config.yaml \
-            -c conda-forge --output-dir "$OUT"
+          scripts/build_with_retry.sh -r recipes/${{ matrix.recipe }} -m ci/pinning/conda_build_config.yaml \
+            -m recipes/${{ matrix.recipe }}/variants.yaml -c conda-forge --output-dir "$OUT"
           rm -rf "$OUT"/bld "$OUT"/src_cache
       - uses: actions/upload-artifact@v7
         with:
-          name: conda-livekit-libwebrtc-${{ matrix.platform }}
+          name: conda-${{ matrix.recipe }}-${{ matrix.platform }}
           path: ${{ env.OUT }}/*/*.conda
+          if-no-files-found: error
+
+  # The Python SDK (recipes/livekit) and the C++ SDK (recipes/liblivekit), tested with
+  # the server of this run
+  sdk:
+    needs: [server, libwebrtc]
+    if: ${{ !cancelled() }}
+    name: ${{ matrix.recipe }} (${{ matrix.platform }})
+    runs-on: ${{ matrix.platform == 'linux-aarch64' && 'ubuntu-24.04-arm' || matrix.platform == 'osx-arm64' && 'macos-15' || 'ubuntu-latest' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [livekit, liblivekit]
+        platform: [linux-64, linux-aarch64, osx-arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-livekit-{server,libwebrtc*}-${{ matrix.platform }}
+          path: ${{ env.OUT }}/${{ matrix.platform }}
+          merge-multiple: true
+      - name: Build
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs "$OUT"
+          scripts/build_with_retry.sh -r recipes/${{ matrix.recipe }} -m ci/pinning/conda_build_config.yaml \
+            -m recipes/${{ matrix.recipe }}/variants.yaml -c conda-forge --output-dir "$OUT"
+      - name: Check package contents (no file in two packages)
+        run: pixi exec --spec python --spec zstandard -- python scripts/check_outputs.py "$OUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conda-${{ matrix.recipe }}-${{ matrix.platform }}
+          path: ${{ env.OUT }}/*/*livekit-1*.conda
           if-no-files-found: error

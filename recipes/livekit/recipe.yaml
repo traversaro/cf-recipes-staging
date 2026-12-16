@@ -1,0 +1,136 @@
+schema_version: 1
+
+# To update: the commit of rust-sdks is the livekit-rtc/rust-sdks submodule of the tag,
+# the other two are the submodules of rust-sdks. livekit-libwebrtc-devel has to be the
+# version for WEBRTC_TAG in rust-sdks/webrtc-sys/build/src/lib.rs, see its recipe.
+
+context:
+  version: "1.3.0"
+  libwebrtc_milestone: 150
+  fixtures: https://github.com/livekit/python-sdks/raw/refs/tags/rtc-v${{ version }}/tests/rtc/fixtures
+
+package:
+  name: livekit
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/livekit/python-sdks/archive/refs/tags/rtc-v${{ version }}.tar.gz
+    sha256: a63dadc2faa2b81e14dafadc2ca5bca84d20414aeb1b594ea0616495ba3342da
+    patches:
+      # from the current feedstock
+      - patches/0003-macos-wheel-tag.patch
+  - url: https://github.com/livekit/rust-sdks/archive/c0de3bc4c1c129b1e5a420f80bbffa0b4595396c.tar.gz
+    sha256: a95e8431d43014839aea5c51d6befe318f2d14ff60af154b318b48650eb72eaf
+    target_directory: livekit-rtc/rust-sdks
+    patches:
+      - patches/0001-link-shared-webrtc.patch
+      - patches/0002-system-soxr.patch
+  - url: https://github.com/livekit/protocol/archive/9522c5ac7a1d89ffccca4c48ccb51fcf5977a990.tar.gz
+    sha256: f3e42ca135b47edde29cfb5eb2cbadd687ee54bbf99ac7cac26be2a06c9b4d8a
+    target_directory: livekit-rtc/rust-sdks/livekit-protocol/protocol
+  # the archives of googlesource.com are not reproducible
+  - git: https://chromium.googlesource.com/libyuv/libyuv
+    rev: 917276084a49be726c90292ff0a6b0a3d571a6af
+    depth: 1
+    target_directory: livekit-rtc/rust-sdks/yuv-sys/libyuv
+  # Git LFS files of the upstream tests, the archive only has pointers to them
+  - url: ${{ fixtures }}/test_audio.wav
+    sha256: ac5cba8b2477ab55c9bc5f95faffcd3d9b9ad4e6a01d79308fbe6eeef733ce80
+    target_directory: fixtures
+  - url: ${{ fixtures }}/test_echo_capture.wav
+    sha256: 90626c2c532dfb8313ae52501a9500f1c90235570aab8ff1367e7f91fb697a7e
+    target_directory: fixtures
+  - url: ${{ fixtures }}/test_echo_render.wav
+    sha256: cf50f57f00fa941ab612c57c24a28811b93c878d3c98edcb4a8f21508aa8e566
+    target_directory: fixtures
+  - url: ${{ fixtures }}/test_processed.wav
+    sha256: 8a48eb2f6a2143b4bc6adfe306983637f628fffc9d550c60b4ebcecd506d6245
+    target_directory: fixtures
+
+build:
+  number: 1
+  # livekit-libwebrtc is not available on Windows yet
+  skip: win
+  python:
+    # the native library is loaded with ctypes
+    version_independent: true
+  script: build.sh
+
+requirements:
+  build:
+    - ${{ stdlib('c') }}
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ compiler('rust') }}
+    - cargo-auditable
+    - cargo-bundle-licenses
+    - libclang
+    - libprotobuf
+    - pkg-config
+  host:
+    - python ${{ python_min }}.*
+    - python-abi3 ${{ python_min }}.*
+    - pip
+    - requests
+    - setuptools >=61
+    - wheel
+    - livekit-libwebrtc-devel ${{ libwebrtc_milestone }}.*
+    - soxr
+    - if: linux
+      then:
+        - glib
+        # loaded with dlopen() for the hardware video codecs
+        - libva
+  run:
+    - python >=${{ python_min }}
+    - aiofiles >=24
+    - numpy >=1.26
+    - protobuf >=5
+    - types-protobuf >=5
+
+tests:
+  - python:
+      imports:
+        - livekit.rtc
+        - livekit.rtc.resources
+      pip_check: true
+      python_version:
+        - ${{ python_min }}.*
+        - "*"
+  # The upstream tests, with a local server
+  - script:
+      - python tests/with_livekit_server.py pytest -v --timeout=300 tests/rtc livekit-rtc/tests
+    files:
+      source:
+        - pyproject.toml
+        - tests/rtc/
+        - livekit-rtc/tests/
+      recipe:
+        - tests/with_livekit_server.py
+    requirements:
+      run:
+        - livekit-api
+        - livekit-server
+        - matplotlib-base
+        - pytest
+        - pytest-asyncio
+        - pytest-timeout
+
+about:
+  homepage: https://livekit.io
+  summary: Python Real-time SDK for LiveKit
+  description: |
+    Client for LiveKit, an open source platform for real-time audio, video and data
+    over WebRTC.
+  license: Apache-2.0 AND BSD-3-Clause
+  license_file:
+    - LICENSE
+    # libyuv is linked statically by the yuv-sys crate
+    - livekit-rtc/rust-sdks/yuv-sys/libyuv/LICENSE
+    - livekit-rtc/rust-sdks/THIRDPARTY.yml
+  documentation: https://docs.livekit.io
+  repository: https://github.com/livekit/python-sdks
+
+extra:
+  recipe-maintainers:
+    - xhochy

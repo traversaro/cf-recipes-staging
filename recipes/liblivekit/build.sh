@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euxo pipefail
+
+cp lfs/welcome.wav data/
+
+export LK_CUSTOM_WEBRTC="${PREFIX}/lib/livekit-libwebrtc"
+# bindgen, for yuv-sys
+export LIBCLANG_PATH="${BUILD_PREFIX}/lib"
+export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${CONDA_BUILD_SYSROOT}"
+# the bundled copy, see patches/rust-0002
+find client-sdk-rust/soxr-sys/src -name '*.[ch]' -delete
+if [[ "${target_platform}" == linux-* ]]; then
+  # The activation script of Rust selects GCC
+  target="${CARGO_BUILD_TARGET//-/_}"
+  export "CC_${target}=${CLANG}" "CXX_${target}=${CXX}" "CARGO_TARGET_${target^^}_LINKER=${CLANG}"
+  export CC="${CLANG}"
+fi
+
+run_tests=OFF
+[[ "${build_platform}" == "${target_platform}" ]] && run_tests=ON
+
+cmake ${CMAKE_ARGS} -S . -B build -G Ninja \
+  -DLIVEKIT_VERSION="${PKG_VERSION}" \
+  -DLIVEKIT_USE_SYSTEM_PROTOBUF=ON \
+  -DLIVEKIT_USE_SYSTEM_DEPS=ON \
+  -DRUST_TARGET_TRIPLE="${CARGO_BUILD_TARGET}" \
+  -DLIVEKIT_BUILD_TESTS="${run_tests}"
+cmake --build build
+
+if [[ "${run_tests}" == ON ]]; then
+  build/bin/livekit_unit_tests
+  # PlatformAudio needs sound devices, upstream's CI does not run these tests either
+  python "${RECIPE_DIR}/tests/with_livekit_server.py" \
+    build/bin/livekit_integration_tests --gtest_filter='-PlatformAudioIntegrationTest.*'
+fi
+
+cmake --install build
+pushd client-sdk-rust
+cargo-bundle-licenses --format yaml --output THIRDPARTY.yml
+popd
