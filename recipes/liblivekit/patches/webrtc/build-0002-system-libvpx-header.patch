@@ -1,0 +1,14 @@
+System libvpx: add a header that WebRTC includes
+
+diff --git a/linux/unbundle/libvpx.gn b/linux/unbundle/libvpx.gn
+index 8b7bb5e..d6b02a6 100644
+--- a/linux/unbundle/libvpx.gn
++++ b/linux/unbundle/libvpx.gn
+@@ -20,6 +20,7 @@ shim_headers("libvpx_shim") {
+     "vpx/vpx_codec_impl_top.h",
+     "vpx/vpx_decoder.h",
+     "vpx/vpx_encoder.h",
++    "vpx/vpx_ext_ratectrl.h",
+     "vpx/vpx_frame_buffer.h",
+     "vpx/vpx_image.h",
+     "vpx/vpx_integer.h",

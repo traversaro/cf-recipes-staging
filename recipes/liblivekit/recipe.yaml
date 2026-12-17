@@ -1,0 +1,255 @@
+schema_version: 1
+
+# To update: the commit of rust-sdks is the client-sdk-rust submodule of the tag, the
+# protocol and libyuv are the submodules of rust-sdks. The commit of uniffi-bindgen-cpp is in
+# tools/bindgens/src/bin/uniffi-bindgen-cpp.rs of rust-sdks.
+# WebRTC: the branch is in webrtc-sys/libwebrtc/.gclient of rust-sdks, the last commit of
+# the branch when upstream built WEBRTC_TAG (in webrtc-sys/build/src/lib.rs) is used. Run
+# webrtc_sources.py for the other sources, and compare patches/webrtc/*livekit* with
+# webrtc-sys/libwebrtc/patches.
+
+context:
+  version: "1.13.2"
+
+package:
+  # `livekit` is the Python SDK. The library is called liblivekit.
+  name: liblivekit
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/livekit/client-sdk-cpp/archive/refs/tags/v${{ version }}.tar.gz
+    sha256: 8f81f0ec95e6c04d6608c611d2870337149a555e360a070188301c08c6974a00
+    patches:
+      - patches/0001-use-system-dependencies.patch
+      - patches/0002-library-name.patch
+  - url: https://github.com/livekit/rust-sdks/archive/2a6809013a85f75f3bc3e8767213059e7634f59e.tar.gz
+    sha256: d251fa4c9f6e6cd701213aa8cb261321fb64236bb1b762a854161cb4d952e27b
+    target_directory: client-sdk-rust
+    patches:
+      - patches/rust-0001-webrtc-with-system-libraries.patch
+      - patches/rust-0002-system-soxr.patch
+      - patches/rust-0003-library-loading.patch
+  - url: https://github.com/livekit/protocol/archive/d234edab32b0a9bdad57a7ec93d41bb2db33f1fe.tar.gz
+    sha256: f1bd0f05d0e524344e9d4ef615ac8403b68d715139597aa94df6d6f08b2d4636
+    target_directory: client-sdk-rust/livekit-protocol/protocol
+  # the archives of googlesource.com are not reproducible
+  - git: https://chromium.googlesource.com/libyuv/libyuv
+    rev: 917276084a49be726c90292ff0a6b0a3d571a6af
+    depth: 1
+    target_directory: client-sdk-rust/yuv-sys/libyuv
+  # generates C++ code for the functions that livekit-ffi exports with UniFFI
+  - url: https://github.com/livekit/uniffi-bindgen-cpp/archive/e558880e4bd8835beb2c65f92d4195c7985ecdcc.tar.gz
+    sha256: 06503b33bf7f8f8b3deadb3d743840f5a249d9a94c031ad9ddd72ed85df7e5bf
+    target_directory: uniffi-bindgen-cpp
+  # Git LFS file used by the tests, the archive only has a pointer to it
+  - url: https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v${{ version }}/data/welcome.wav
+    sha256: e5a61a07be0392ac689876d33b92b75dc73442217188ff5d7ed23e7597d1ae98
+    target_directory: lfs
+  # WebRTC, branch m150_release of LiveKit's fork
+  - url: https://github.com/webrtc-sdk/webrtc/archive/51c367e209f8f12b39bd8dd0ca70bf588f42cb48.tar.gz
+    sha256: df28e0c2d8628d7a9bb0c328bbba5fd783295a45a89762cc2d8a4e6aee32bcbc
+    target_directory: webrtc
+    patches:
+      - patches/webrtc/0001-livekit-add-deps.patch
+      - patches/webrtc/0002-livekit-ssl-verify-callback.patch
+      - patches/webrtc/0003-livekit-external-audio-source.patch
+      - patches/webrtc/0004-build-with-libstdcxx.patch
+      - patches/webrtc/0005-macos-objc.patch
+  # pinned by its DEPS file, see webrtc_sources.py
+  - url: https://github.com/webrtc-sdk/build/archive/d2fe8a958bfecec159f7a478ba487e41dd635a13.tar.gz
+    sha256: d926701f0b8c004afdcef6c11daa58400f8fb9b560e01cc6aa7ecf4f684e940c
+    target_directory: webrtc/build
+    patches:
+      - patches/webrtc/build-0001-livekit-disable-crel.patch
+      - patches/webrtc/build-0002-system-libvpx-header.patch
+      - patches/webrtc/build-0003-windows.patch
+  - git: https://chromium.googlesource.com/chromium/src/buildtools
+    rev: 17495e454aae81b581e8b3caccbb53054509b280
+    depth: 1
+    target_directory: webrtc/buildtools
+  - git: https://chromium.googlesource.com/chromium/src/testing
+    rev: 5c19204b6395adfad25f83bbbd56439af9f86f7f
+    depth: 1
+    target_directory: webrtc/testing
+    patches:
+      - patches/webrtc/testing-0001-no-catapult.patch
+  - git: https://chromium.googlesource.com/chromium/src/tools
+    rev: 8e4d26ef387bfa4c07e66dd1c7399c3d53ef1451
+    depth: 1
+    target_directory: webrtc/tools
+  - git: https://chromium.googlesource.com/chromium/src/third_party
+    rev: 7c92732938de0ef7e28f5da231994723f938f407
+    depth: 1
+    target_directory: webrtc/third_party
+  - git: https://boringssl.googlesource.com/boringssl.git
+    rev: f91f1447397c6719f9774dfb8e67329378e1f3d3
+    depth: 1
+    target_directory: webrtc/third_party/boringssl/src
+  - git: https://chromium.googlesource.com/chromium/deps/libsrtp.git
+    rev: cd5d177bf1fde755ddb4c7f0d9ff7693f8b49e5e
+    depth: 1
+    target_directory: webrtc/third_party/libsrtp
+  - git: https://chromium.googlesource.com/libyuv/libyuv.git
+    rev: de63bd90f4396313f864ad58b65279e7894451a9
+    depth: 1
+    target_directory: webrtc/third_party/libyuv
+    patches:
+      - patches/webrtc/libyuv-0001-livekit-disable-sme.patch
+  - git: https://chromium.googlesource.com/external/github.com/google/perfetto.git
+    rev: 82ad4b69cbaf64e26c639061b1712756a9cc5e20
+    depth: 1
+    target_directory: webrtc/third_party/perfetto
+  - if: win
+    then:
+      # not on conda-forge for Windows
+      - git: https://chromium.googlesource.com/webm/libvpx.git
+        rev: 31af37b1bd2774d11a932c1cd9a3849328375f64
+        depth: 1
+        target_directory: webrtc/third_party/libvpx/source/libvpx
+      # only used while compiling, for BoringSSL and libvpx
+      - git: https://chromium.googlesource.com/chromium/deps/nasm.git
+        rev: 525a09a813be0f75b646ee93fc2a31c27b87d722
+        depth: 1
+        target_directory: webrtc/third_party/nasm
+
+build:
+  number: 0
+  script: build
+
+requirements:
+  build:
+    - ${{ stdlib('c') }}
+    - ${{ compiler('c') }}
+    - ${{ compiler('cxx') }}
+    - ${{ compiler('rust') }}
+    - if: win
+      then: clang 23.*  # see variants.yaml
+    - cargo-bundle-licenses
+    - cmake
+    - libclang
+    - libprotobuf
+    - ninja
+    - pkgconf
+    # for WebRTC
+    - compiler-rt 23.*
+    - gn
+    - lld
+    - llvm-tools
+    - python >=3.11
+    # upstream integration tests
+    - if: build_platform == target_platform
+      then:
+        - livekit-server
+  host:
+    - fmt
+    - gtest
+    - libabseil
+    - libprotobuf
+    - nlohmann_json
+    - soxr
+    - spdlog
+    - if: unix
+      then: libcurl
+    - if: linux
+      then: openssl
+    # used by WebRTC
+    - aom
+    - dav1d-devel
+    - ffmpeg
+    - libopus
+    - openh264
+    - if: unix
+      then: libvpx
+    - if: osx
+      then: libiconv
+    - if: linux
+      then:
+        # only the headers of glib are used, gio-2.0.pc requires zlib
+        - glib
+        - zlib
+        # loaded with dlopen() for audio and the hardware video codecs
+        - alsa-lib
+        - libva
+        - pulseaudio-client
+  run_exports:
+    # upstream does not promise a stable ABI, and the library has no SOVERSION
+    - ${{ pin_subpackage("liblivekit", upper_bound="x.x.x") }}
+  ignore_run_exports:
+    from_package:
+      - glib
+      - zlib
+    by_name:
+      # only for the tests
+      - gtest
+      # in CMakeLists.txt, but not used by the code
+      - openssl
+
+tests:
+  - package_contents:
+      include:
+        - livekit/livekit.h
+      lib:
+        - livekit
+        - if: unix
+          then: livekit_cpp_ffi
+      files:
+        - if: win
+          then: Library/bin/livekit_cpp_ffi.dll
+  - script:
+      - cmake-package-check LiveKit --targets LiveKit::livekit
+      - if: unix
+        then: cmake -S tests/consumer -B build -G Ninja $CMAKE_ARGS
+        else: cmake -S tests/consumer -B build -G Ninja %CMAKE_ARGS% -DCMAKE_BUILD_TYPE=Release
+      - cmake --build build
+      - if: unix
+        then: ./build/consumer
+        else: build\consumer
+    files:
+      recipe:
+        - tests/consumer/
+    requirements:
+      run:
+        - cmake
+        - cmake-package-check
+        - ninja
+        - ${{ compiler('c') }}
+        - ${{ compiler('cxx') }}
+
+about:
+  homepage: https://livekit.io
+  summary: C++ client SDK for LiveKit
+  description: |
+    Client for LiveKit, an open source platform for real-time audio, video and data
+    over WebRTC.
+  license: Apache-2.0 AND BSD-3-Clause AND ISC AND MIT
+  license_file:
+    - LICENSE
+    # libyuv is linked statically by the yuv-sys crate
+    - client-sdk-rust/yuv-sys/libyuv/LICENSE
+    - client-sdk-rust/THIRDPARTY.yml
+    # WebRTC and the third-party code in it
+    - webrtc/LICENSE
+    - webrtc/PATENTS
+    - webrtc/common_audio/third_party/ooura/LICENSE
+    - webrtc/common_audio/third_party/spl_sqrt_floor/LICENSE
+    - webrtc/modules/third_party/fft/LICENSE
+    - webrtc/modules/third_party/g711/LICENSE
+    - webrtc/modules/third_party/g722/LICENSE
+    - webrtc/third_party/abseil-cpp/LICENSE
+    - webrtc/third_party/boringssl/src/LICENSE
+    - webrtc/third_party/libsrtp/LICENSE
+    - webrtc/third_party/libyuv/LICENSE
+    - webrtc/third_party/perfetto/LICENSE
+    - webrtc/third_party/pffft/LICENSE
+    - webrtc/third_party/rnnoise/COPYING
+    - if: win
+      then:
+        - webrtc/third_party/libvpx/source/libvpx/LICENSE
+        - webrtc/third_party/libvpx/source/libvpx/PATENTS
+  documentation: https://docs.livekit.io
+  repository: https://github.com/livekit/client-sdk-cpp
+
+extra:
+  feedstock-name: livekit-client-sdk-cpp
+  recipe-maintainers:
+    - traversaro

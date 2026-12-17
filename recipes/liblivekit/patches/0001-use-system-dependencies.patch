@@ -1,0 +1,158 @@
+Options to use installed dependencies, and to select the cargo target
+
+Also generate code for Protobuf's lite runtime, which is all the SDK uses. The full
+runtime has one registry of .proto files per process: with a shared libprotobuf, names
+as room.proto or track.proto could clash with those of the application, which aborts it.
+
+UniFFI: use the release library if it has the metadata, instead of a second build for debug,
+and an installed generator instead of downloading it.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -18,6 +18,8 @@ include(warnings)
+ 
+ option(LIVEKIT_BUILD_EXAMPLES "Build LiveKit examples" OFF)
+ option(LIVEKIT_BUILD_TESTS "Build LiveKit tests" OFF)
++option(LIVEKIT_USE_SYSTEM_DEPS "Use installed spdlog, nlohmann_json and GoogleTest" OFF)
++option(LIVEKIT_FFI_UNSTRIPPED "The release build of livekit-ffi has the UniFFI metadata symbols" OFF)
+ # Capture sources for the Rust FFI. Comma-separated subset of gstreamer,
+ # pattern, and clock, or all / none. Empty means none.
+ set(LIVEKIT_CAPTURE "" CACHE STRING
+@@ -34,7 +36,6 @@ if(WIN32)
+   add_compile_options(/utf-8)
+ else()
+   option(LIVEKIT_USE_VCPKG "Use vcpkg for dependency management" OFF)
+-  set(LIVEKIT_USE_SYSTEM_PROTOBUF OFF CACHE BOOL "Use vendored protobuf on non-Windows" FORCE)
+ endif()
+ 
+ set(CMAKE_CXX_STANDARD 17)
+@@ -159,7 +160,7 @@ add_custom_command(
+   OUTPUT ${PROTO_SRCS} ${PROTO_HDRS}
+   COMMAND ${Protobuf_PROTOC_EXECUTABLE}
+     --proto_path=${FFI_PROTO_DIR}
+-    --cpp_out=${PROTO_BINARY_DIR}
++    --cpp_out=lite:${PROTO_BINARY_DIR}
+     ${FFI_PROTO_FILES}
+   DEPENDS ${FFI_PROTO_FILES}
+   COMMENT "Generating C++ protobuf files"
+@@ -262,8 +263,8 @@ configure_file(
+ find_program(CARGO_EXECUTABLE NAMES cargo REQUIRED)
+ 
+ # Determine Rust target triple for cross-compilation on macOS
+-set(RUST_TARGET_TRIPLE "")
+-if(APPLE AND CMAKE_OSX_ARCHITECTURES)
++set(RUST_TARGET_TRIPLE "" CACHE STRING "Target passed to cargo")
++if(NOT RUST_TARGET_TRIPLE AND APPLE AND CMAKE_OSX_ARCHITECTURES)
+   if(CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+     set(RUST_TARGET_TRIPLE "x86_64-apple-darwin")
+   elseif(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+--- a/cmake/nlohmann_json.cmake
++++ b/cmake/nlohmann_json.cmake
+@@ -19,7 +19,7 @@ set(LIVEKIT_NLOHMANN_JSON_VERSION "3.12.
+ # ---------------------------------------------------------------------------
+ # Windows: use vcpkg
+ # ---------------------------------------------------------------------------
+-if(WIN32 AND LIVEKIT_USE_VCPKG)
++if(LIVEKIT_USE_SYSTEM_DEPS OR (WIN32 AND LIVEKIT_USE_VCPKG))
+   find_package(nlohmann_json CONFIG REQUIRED)
+   if(TARGET nlohmann_json::nlohmann_json)
+     livekit_treat_as_external(nlohmann_json::nlohmann_json)
+--- a/cmake/run_cargo.cmake
++++ b/cmake/run_cargo.cmake
+@@ -22,7 +22,7 @@ if(NOT DEFINED CARGO)
+   message(FATAL_ERROR "CARGO not set")
+ endif()
+ 
+-set(ARGS build --package livekit-ffi)
++set(ARGS build --locked --package livekit-ffi)
+ if(NOT CFG STREQUAL "Debug")
+   list(APPEND ARGS --release)
+ endif()
+--- a/cmake/spdlog.cmake
++++ b/cmake/spdlog.cmake
+@@ -60,7 +60,7 @@ endif()
+ # ---------------------------------------------------------------------------
+ # Windows: use vcpkg
+ # ---------------------------------------------------------------------------
+-if(WIN32 AND LIVEKIT_USE_VCPKG)
++if(LIVEKIT_USE_SYSTEM_DEPS OR (WIN32 AND LIVEKIT_USE_VCPKG))
+   find_package(spdlog CONFIG REQUIRED)
+   if(TARGET spdlog::spdlog)
+     livekit_treat_as_external(spdlog::spdlog)
+--- a/cmake/uniffi_cpp.cmake
++++ b/cmake/uniffi_cpp.cmake
+@@ -21,7 +21,7 @@ set(LIVEKIT_UNIFFI_CPP_GLOB_SCRIPT "${CM
+ # separate unstripped Debug library there. PE and Mach-O retain the metadata,
+ # allowing Windows and macOS to reuse the livekit-ffi library already built for
+ # the selected CMake configuration.
+-if(UNIX AND NOT APPLE)
++if(UNIX AND NOT APPLE AND NOT LIVEKIT_FFI_UNSTRIPPED)
+   set(LIVEKIT_UNIFFI_METADATA_TARGET_DIR
+       "${LIVEKIT_CARGO_TARGET_DIR}/uniffi-cpp-metadata")
+   set(LIVEKIT_UNIFFI_METADATA_LIBRARY
+@@ -33,7 +33,7 @@ file(GLOB_RECURSE LIVEKIT_UNIFFI_BINDGEN
+   "${RUST_ROOT}/tools/bindgens/Cargo.toml"
+ )
+ 
+-if(UNIX AND NOT APPLE)
++if(UNIX AND NOT APPLE AND NOT LIVEKIT_FFI_UNSTRIPPED)
+   add_custom_command(
+     OUTPUT "${LIVEKIT_UNIFFI_METADATA_LIBRARY}"
+     COMMAND "${CMAKE_COMMAND}"
+@@ -57,6 +57,20 @@ else()
+   add_custom_target(build_livekit_ffi_metadata)
+ endif()
+ 
++set(LIVEKIT_UNIFFI_BINDGEN_CPP "" CACHE FILEPATH "Installed uniffi-bindgen-cpp, by default it is downloaded")
++if(LIVEKIT_UNIFFI_BINDGEN_CPP)
++  set(_bindgen_command "${LIVEKIT_UNIFFI_BINDGEN_CPP}")
++else()
++  set(_bindgen_command "${CMAKE_COMMAND}" -E env
++          "CARGO_TARGET_DIR=${RUST_ROOT}/target/bindgens"
++          "CARGO_ENCODED_RUSTFLAGS="
++          "RUSTFLAGS="
++          "${CARGO_EXECUTABLE}" run --locked
++          --package bindgens
++          --bin uniffi-bindgen-cpp
++          --)
++endif()
++
+ # Keep Cargo invocations serialized on fresh runners, and ensure the selected
+ # livekit-ffi library exists before it is inspected on Windows and macOS.
+ add_dependencies(build_livekit_ffi_metadata build_rust_ffi)
+@@ -71,14 +85,7 @@ add_custom_command(
+           "${LIVEKIT_UNIFFI_CPP_GENERATED_DIR}" "${LIVEKIT_UNIFFI_CPP_SOURCE}"
+   COMMAND "${CMAKE_COMMAND}" -E make_directory
+           "${LIVEKIT_UNIFFI_CPP_GENERATED_DIR}"
+-  COMMAND "${CMAKE_COMMAND}" -E env
+-          "CARGO_TARGET_DIR=${RUST_ROOT}/target/bindgens"
+-          "CARGO_ENCODED_RUSTFLAGS="
+-          "RUSTFLAGS="
+-          "${CARGO_EXECUTABLE}" run --locked
+-          --package bindgens
+-          --bin uniffi-bindgen-cpp
+-          --
++  COMMAND ${_bindgen_command}
+           --library "${LIVEKIT_UNIFFI_METADATA_LIBRARY}"
+           --out-dir "${LIVEKIT_UNIFFI_CPP_GENERATED_DIR}"
+   COMMAND "${CMAKE_COMMAND}"
+--- a/src/tests/CMakeLists.txt
++++ b/src/tests/CMakeLists.txt
+@@ -7,6 +7,9 @@ cmake_minimum_required(VERSION 3.25)
+ include(FetchContent)
+ include(warnings)
+ 
++if(LIVEKIT_USE_SYSTEM_DEPS)
++find_package(GTest CONFIG REQUIRED)
++else()
+ FetchContent_Declare(
+   googletest
+   GIT_REPOSITORY https://github.com/google/googletest.git
+@@ -27,6 +30,7 @@ livekit_collect_targets_in_directory(_li
+ foreach(_livekit_googletest_target IN LISTS _livekit_googletest_targets)
+   livekit_disable_warnings(${_livekit_googletest_target})
+ endforeach()
++endif()
+ 
+ set(LIVEKIT_TEST_PROTOBUF_DEP_INCLUDE_DIRS ${Protobuf_INCLUDE_DIRS})
+ if(TARGET absl::base)

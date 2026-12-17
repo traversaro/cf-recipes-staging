@@ -1,0 +1,20 @@
+macOS: include the Objective-C classes that webrtc-sys uses
+
+Upstream builds these targets separately and adds their objects to the library, see
+webrtc-sys/libwebrtc/build_macos.sh
+
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -596,6 +596,12 @@
+     if (rtc_include_internal_audio_device) {
+       deps += [ "api/audio:create_audio_device_module" ]
+     }
++    if (is_mac) {
++      deps += [
++        "sdk:default_codec_factory_objc",
++        "sdk:native_api",
++      ]
++    }
+     if (!build_with_chromium) {
+       if (is_android) {
+         deps += [ "sdk/android" ]

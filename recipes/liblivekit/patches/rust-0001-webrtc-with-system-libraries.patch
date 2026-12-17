@@ -1,0 +1,49 @@
+Link the codecs of the system that WebRTC is compiled with
+
+Upstream's libwebrtc has bundled copies of them.
+
+It also has Chromium's libc++. Here it uses libstdc++, like this crate:
+configure_hermetic_libcxx() is not called.
+
+On Windows conda packages use the shared C runtime (no crt-static).
+
+--- a/.cargo/config.toml
++++ b/.cargo/config.toml
+@@ -2,12 +2,6 @@
+ [target.aarch64-unknown-linux-gnu]
+ rustflags = ["-C", "link-arg=-fuse-ld=lld"]
+ 
+-[target.x86_64-pc-windows-msvc]
+-rustflags = ["-C", "target-feature=+crt-static"]
+-
+-[target.aarch64-pc-windows-msvc]
+-rustflags = ["-C", "target-feature=+crt-static"]
+-
+ # `-headerpad_max_install_names` on macOS: Flutter's native-assets step rewrites the cdylib's
+ # install name with install_name_tool, which fails without the padding.
+ # `-ObjC` must also be passed to rustdoc: doctest binaries are linked by rustdoc
+--- a/webrtc-sys/build.rs
++++ b/webrtc-sys/build.rs
+@@ -134,6 +134,13 @@ fn main() {
+ 
+     // Link webrtc library
+     println!("cargo:rustc-link-lib=static=webrtc");
++    // and the system codecs that it was compiled with
++    for library in ["aom", "dav1d", "libavcodec", "libavutil", "openh264", "opus"] {
++        pkg_config::probe_library(library).unwrap();
++    }
++    if target_os != "windows" {
++        pkg_config::probe_library("vpx").unwrap();
++    }
+     match target_os.as_str() {
+         "windows" => {
+             println!("cargo:rustc-link-lib=dylib=msdmo");
+@@ -176,8 +183,6 @@ fn main() {
+             println!("cargo:rustc-link-lib=dylib=pthread");
+             println!("cargo:rustc-link-lib=dylib=m");
+ 
+-            configure_hermetic_libcxx(&mut builder, &webrtc_include);
+-
+             // In order to avoid any ABI mismatches we use the sysroot's headers.
+             add_gio_headers(&mut builder);
+ 

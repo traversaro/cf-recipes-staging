@@ -18,6 +18,16 @@ jobs:
             https://github.com/ocornut/imgui/archive/b48d1afbe8ee8b238e2961dc363a949dd7304e23.tar.gz \
             https://github.com/epezent/implot/archive/524f9fcd48d76c13fdf94c5ffbba8787a1ff7e39.tar.gz \
             https://github.com/cvanaret/Uno/archive/refs/tags/v2.9.3.tar.gz \
+            https://github.com/webrtc-sdk/webrtc/archive/51c367e209f8f12b39bd8dd0ca70bf588f42cb48.tar.gz \
+            https://github.com/webrtc-sdk/build/archive/d2fe8a958bfecec159f7a478ba487e41dd635a13.tar.gz \
+            https://github.com/livekit/python-sdks/archive/refs/tags/rtc-v1.3.0.tar.gz \
+            https://github.com/livekit/client-sdk-cpp/archive/refs/tags/v1.13.2.tar.gz \
+            https://github.com/livekit/rust-sdks/archive/c0de3bc4c1c129b1e5a420f80bbffa0b4595396c.tar.gz \
+            https://github.com/livekit/rust-sdks/archive/2a6809013a85f75f3bc3e8767213059e7634f59e.tar.gz \
+            https://github.com/livekit/protocol/archive/9522c5ac7a1d89ffccca4c48ccb51fcf5977a990.tar.gz \
+            https://github.com/livekit/protocol/archive/d234edab32b0a9bdad57a7ec93d41bb2db33f1fe.tar.gz \
+            https://github.com/livekit/uniffi-bindgen-cpp/archive/e558880e4bd8835beb2c65f92d4195c7985ecdcc.tar.gz \
+            https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v1.13.2/data/welcome.wav \
             ; do
             echo "$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)  $url"
           done

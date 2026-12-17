@@ -1,0 +1,75 @@
+schema_version: 1
+
+context:
+  version: "1.14.0"
+
+package:
+  # The upstream repository is called livekit, but on conda-forge (as on PyPI)
+  # `livekit` is the Python SDK. `livekit-server` is the name of the executable and
+  # of the upstream Docker image.
+  name: livekit-server
+  version: ${{ version }}
+
+source:
+  url: https://github.com/livekit/livekit/archive/refs/tags/v${{ version }}.tar.gz
+  sha256: be703c4c2c70b644039ffe4eec44e88fdb72eb6556c8dc5dc48120987873532d
+
+build:
+  number: 0
+  script:
+    file: build
+    env:
+      # never download another Go toolchain, also if go.mod asks for a newer one
+      GOTOOLCHAIN: local
+
+requirements:
+  build:
+    - if: osx
+      # on macOS github.com/mackerelio/go-osstat reads the CPU usage with cgo
+      then:
+        - ${{ compiler('go-cgo') }}
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+      # as the upstream Docker image, that is built with CGO_ENABLED=0
+      else: ${{ compiler('go-nocgo') }}
+    - go-licenses
+    # multi-node upstream tests, there is no redis-server for Windows
+    - if: unix and build_platform == target_platform
+      then: redis-server
+
+tests:
+  - script:
+      - livekit-server --version
+      - livekit-server --help
+      - python tests/test_server.py
+    files:
+      recipe:
+        - tests/test_server.py
+    requirements:
+      run:
+        - python
+  - package_contents:
+      bin:
+        - livekit-server
+
+about:
+  homepage: https://livekit.io
+  summary: Scalable WebRTC SFU media server for real-time audio, video and data
+  description: |
+    LiveKit is an open source WebRTC stack. This package contains its media server,
+    a distributed Selective Forwarding Unit (SFU) to which the LiveKit client SDKs
+    (Python, C++, JavaScript, Rust, ...) connect.
+
+    `livekit-server --dev` starts a single node server for local development.
+    Redis is only needed for multi-node deployments.
+  license: Apache-2.0
+  license_file:
+    - LICENSE
+    # licenses of the statically linked Go modules, collected by go-licenses
+    - library_licenses/
+  documentation: https://docs.livekit.io/home/self-hosting/local/
+  repository: https://github.com/livekit/livekit
+
+extra:
+  recipe-maintainers:
+    - traversaro
