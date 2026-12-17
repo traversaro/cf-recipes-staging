@@ -54,7 +54,7 @@ livekit-server (Go)                          new feedstock
 |---|---|---|---|
 | [`recipes/livekit-server`](../recipes/livekit-server) | 1.14.0 | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | staged-recipes |
 | [`recipes/livekit`](../recipes/livekit) | 1.3.0 | the same, as the current package | livekit-feedstock |
-| [`recipes/liblivekit`](../recipes/liblivekit) | 1.9.0 | linux-64, linux-aarch64, osx-arm64 | staged-recipes |
+| [`recipes/liblivekit`](../recipes/liblivekit) | 1.9.0 | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | staged-recipes |
 
 ### Names
 
@@ -118,9 +118,9 @@ Results in the CI:
 | | linux-64 | linux-aarch64 | osx-64 | osx-arm64 | win-64 |
 |---|---|---|---|---|---|
 | `livekit-server`, Go packages with tests | 35 | 35 | 35 | 35 | 33 (`-short`) |
-| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | 233 passed, 3 skipped | 234 passed, 3 skipped | 231 passed, 6 skipped |
-| `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | - | 357 passed | - |
-| `liblivekit`, integration | 60 passed | 60 passed | - | 60 passed | - |
+| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | 231 passed, 3 skipped | 234 passed, 3 skipped | 231 passed, 6 skipped |
+| `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | 357 passed | 357 passed | 356 passed, 1 skipped |
+| `liblivekit`, integration | 60 passed | 60 passed | - | 60 passed | 60 passed |
 
 The tests that do not run are listed by name with the reason in the recipes:
 
@@ -130,19 +130,27 @@ The tests that do not run are listed by name with the reason in the recipes:
   for a replaced schema (livekit 1.14.0); upstream tests this release with 1.13.3.
 * C++ `ServerDeletedRoomDisconnectsAndTearsDownLocally`: calls `lk`, the LiveKit CLI, that
   is not on conda-forge.
+* Python, on osx-64, `test_e2ee_per_participant` and `test_e2ee_shared_key` (encrypted
+  video): they change the key and wait 15 s for the receivers to report it. On a loaded
+  machine the report does not always arrive: they failed 4 times of 48 with the current
+  conda-forge package and 8 of 48 with this one, with the same message, and once 4 times in
+  a row in the CI. They pass on the other platforms. One early build had a segmentation
+  fault in one of these tests; it did not come back in 360 runs of these tests and 30 of
+  the complete suite.
 * Python, on osx-64: `test_full_reconnect_preserves_local_publication_object` publishes a
   video of 2x2 pixels. If WebRTC scales it down for a slow machine the width is 0, and it
-  aborts. Other video tests that depend on timing may be repeated there. On a loaded
-  machine the two tests of encrypted video failed 4 times of 48 with the current
-  conda-forge package and 8 of 48 with this one, with the same message. One early build had
-  a segmentation fault in one of these tests; it did not come back in 360 runs of these
-  tests and 30 of the complete suite.
+  aborts. Other tests that fail there are repeated up to 3 times.
 * Server, on Windows: tests that depend on Unix file modes, error codes or the clock
   resolution.
 * Server: the tests that start Docker containers.
 * Server: `TestFirstAnswerMissedDuringICERestart` and `TestForwardSampleBuffer_Concurrent`
   depend on timing. With the unmodified upstream sources they failed in 2 of 8 runs and, on
   a loaded machine, in 74 of 600.
+
+The tests of the C++ SDK that send data frames of 196 kB run with
+`datachannel_data_track_target_latency: 0s` in the configuration of the server. By default
+it drops packets if it has more than 100 ms of data to send, and on slow machines it can do
+this in every frame: the test then failed in 2 of 9 runs on linux-64, and all four on osx-64.
 
 ## Review comments that shaped the recipes
 
@@ -176,7 +184,6 @@ Upstream:
 
 ## Not done
 
-* The C++ SDK on Windows and osx-64. WebRTC builds there now, for the Python SDK.
 * `livekit-cli` (`lk`), `livekit-egress`, `livekit-ingress`.
 * Hardware video codecs on Linux: VA-API is compiled but not tested. NVIDIA is off, as in
   the current package: it needs the CUDA headers while compiling.

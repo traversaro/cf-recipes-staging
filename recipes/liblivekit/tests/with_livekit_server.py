@@ -20,12 +20,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # fixed by `livekit-server --dev`
 URL, KEY, SECRET = "ws://localhost:7880", "devkey", "secret"
-# The first option as upstream's CI. The limit (20) is new in livekit-server 1.14, a test
-# of the C++ SDK publishes more tracks.
+# The first option as upstream's CI. The others are for the tests of data tracks of the C++ SDK:
+# * the limit (20) is new in livekit-server 1.14, a test publishes more tracks
+# * the server drops packets if it has more than 100 ms of data to send. On a slow machine it
+#   can do this in all the frames of 196 kB of some tests, that then never arrive
 CONFIG = """
 enable_participant_data_blob: true
 limit:
   max_data_tracks_per_participant: 0
+rtc:
+  datachannel_data_track_target_latency: 0s
 """
 
 
