@@ -159,10 +159,11 @@ The tests that do not run are listed by name with the reason in the recipes:
   depend on timing. With the unmodified upstream sources they failed in 2 of 8 runs and, on
   a loaded machine, in 74 of 600.
 
-The tests of the C++ SDK that send data frames of 196 kB run with
-`datachannel_data_track_target_latency: 0s` in the configuration of the server. By default
-it drops packets if it has more than 100 ms of data to send, and on slow machines it can do
-this in every frame: the test then failed in 2 of 9 runs on linux-64, and all four on osx-64.
+Some tests of the C++ SDK send data frames of 196 kB, about 160 packets, over a channel that
+does not send lost packets again and does not keep the order: one lost or late packet loses
+the frame. With 1.9.0 one of them failed in 3 of 13 runs on linux-64, and all four in 1 of 3 on
+osx-64, with no frame in 15 s; the cause is not known. With 1.13.2 it has not failed, also not
+in 120 runs on a local machine. The log of the build now shows the reason for each lost frame.
 
 ## Review comments that shaped the recipes
 
