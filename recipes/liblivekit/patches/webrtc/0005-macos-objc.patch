@@ -5,7 +5,7 @@ webrtc-sys/libwebrtc/build_macos.sh
 
 --- a/BUILD.gn
 +++ b/BUILD.gn
-@@ -601,6 +601,12 @@
+@@ -596,6 +596,12 @@
      if (rtc_include_internal_audio_device) {
        deps += [ "api/audio:create_audio_device_module" ]
      }
@@ -15,6 +15,6 @@ webrtc-sys/libwebrtc/build_macos.sh
 +        "sdk:native_api",
 +      ]
 +    }
-   }
- 
-   # TODO(bugs.webrtc.org/430260876): Compile webrtc lib with rust once toolchain
+     if (!build_with_chromium) {
+       if (is_android) {
+         deps += [ "sdk/android" ]

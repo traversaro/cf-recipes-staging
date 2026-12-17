@@ -5,23 +5,23 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -288,11 +288,11 @@
+@@ -310,11 +310,11 @@ set(RUN_CARGO_SCRIPT "${LIVEKIT_ROOT_DIR
  if(WIN32)
    add_library(livekit_ffi SHARED IMPORTED GLOBAL)
    # DLL import libraries (.dll.lib)
--  set(RUST_IMPLIB_DEBUG   "${RUST_ROOT}/target/debug/livekit_ffi.dll.lib")
--  set(RUST_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_ffi.dll.lib")
-+  set(RUST_IMPLIB_DEBUG   "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll.lib")
-+  set(RUST_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll.lib")
+-  set(RUST_IMPLIB_DEBUG   "${RUST_TARGET_DIR}/debug/livekit_ffi.dll.lib")
+-  set(RUST_IMPLIB_RELEASE "${RUST_TARGET_DIR}/release/livekit_ffi.dll.lib")
++  set(RUST_IMPLIB_DEBUG   "${RUST_TARGET_DIR}/debug/livekit_cpp_ffi.dll.lib")
++  set(RUST_IMPLIB_RELEASE "${RUST_TARGET_DIR}/release/livekit_cpp_ffi.dll.lib")
    # Actual DLL files
--  set(RUST_DLL_DEBUG      "${RUST_ROOT}/target/debug/livekit_ffi.dll")
--  set(RUST_DLL_RELEASE    "${RUST_ROOT}/target/release/livekit_ffi.dll")
-+  set(RUST_DLL_DEBUG      "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll")
-+  set(RUST_DLL_RELEASE    "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll")
+-  set(RUST_DLL_DEBUG      "${RUST_TARGET_DIR}/debug/livekit_ffi.dll")
+-  set(RUST_DLL_RELEASE    "${RUST_TARGET_DIR}/release/livekit_ffi.dll")
++  set(RUST_DLL_DEBUG      "${RUST_TARGET_DIR}/debug/livekit_cpp_ffi.dll")
++  set(RUST_DLL_RELEASE    "${RUST_TARGET_DIR}/release/livekit_cpp_ffi.dll")
    # For OUTPUT dependency checking
    set(RUST_LIB_DEBUG   "${RUST_IMPLIB_DEBUG}")
    set(RUST_LIB_RELEASE "${RUST_IMPLIB_RELEASE}")
-@@ -314,8 +314,8 @@
+@@ -336,8 +336,8 @@ if(WIN32)
  elseif(APPLE)
    # macOS: use dynamic library (.dylib) to isolate Debug/Release ABI differences
    add_library(livekit_ffi SHARED IMPORTED GLOBAL)
@@ -32,7 +32,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
    
    set_target_properties(livekit_ffi PROPERTIES
      IMPORTED_CONFIGURATIONS "Debug;Release;RelWithDebInfo;MinSizeRel"
-@@ -329,8 +329,8 @@
+@@ -351,8 +351,8 @@ elseif(APPLE)
  else()
    # Linux: use dynamic library (.so) to isolate Debug/Release ABI differences
    add_library(livekit_ffi SHARED IMPORTED GLOBAL)
@@ -43,24 +43,10 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
    
    set_target_properties(livekit_ffi PROPERTIES
      IMPORTED_CONFIGURATIONS "Debug;Release;RelWithDebInfo;MinSizeRel"
-@@ -499,70 +499,70 @@
-   # Copy livekit_ffi library to output directory alongside livekit library
-   if(WIN32)
-     # Copy both DLL and import library
--    set(FFI_DLL_DEBUG     "${RUST_ROOT}/target/debug/livekit_ffi.dll")
--    set(FFI_DLL_RELEASE   "${RUST_ROOT}/target/release/livekit_ffi.dll")
--    set(FFI_IMPLIB_DEBUG  "${RUST_ROOT}/target/debug/livekit_ffi.dll.lib")
--    set(FFI_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_ffi.dll.lib")
-+    set(FFI_DLL_DEBUG     "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll")
-+    set(FFI_DLL_RELEASE   "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll")
-+    set(FFI_IMPLIB_DEBUG  "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll.lib")
-+    set(FFI_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll.lib")
-     
-     # Copy DLL file
-     add_custom_command(
+@@ -572,16 +572,16 @@ if(LIVEKIT_IS_TOPLEVEL)
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
-               "$<IF:$<CONFIG:Debug>,${FFI_DLL_DEBUG},${FFI_DLL_RELEASE}>"
+               "$<TARGET_FILE:livekit_ffi>"
 -              "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll"
 -      COMMENT "Copying livekit_ffi.dll to output directory"
 +              "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll"
@@ -70,7 +56,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
      add_custom_command(
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
-               "$<IF:$<CONFIG:Debug>,${FFI_IMPLIB_DEBUG},${FFI_IMPLIB_RELEASE}>"
+               "$<TARGET_LINKER_FILE:livekit_ffi>"
 -              "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll.lib"
 -      COMMENT "Copying livekit_ffi.dll.lib to output directory"
 +              "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll.lib"
@@ -78,14 +64,10 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
      )
    elseif(APPLE)
      # macOS: copy .dylib
--    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_ffi.dylib")
--    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_ffi.dylib")
-+    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_cpp_ffi.dylib")
-+    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_cpp_ffi.dylib")
-     add_custom_command(
+@@ -589,29 +589,29 @@ if(LIVEKIT_IS_TOPLEVEL)
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
-               "$<IF:$<CONFIG:Debug>,${FFI_LIB_DEBUG},${FFI_LIB_RELEASE}>"
+               "$<TARGET_FILE:livekit_ffi>"
 -              "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.dylib"
 -      COMMENT "Copying liblivekit_ffi.dylib to output directory"
 +              "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.dylib"
@@ -124,15 +106,10 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
        VERBATIM
      )
    else()
-     # Linux: copy .so
--    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_ffi.so")
--    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_ffi.so")
-+    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_cpp_ffi.so")
-+    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_cpp_ffi.so")
-     add_custom_command(
+@@ -620,8 +620,8 @@ if(LIVEKIT_IS_TOPLEVEL)
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
-               "$<IF:$<CONFIG:Debug>,${FFI_LIB_DEBUG},${FFI_LIB_RELEASE}>"
+               "$<TARGET_FILE:livekit_ffi>"
 -              "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.so"
 -      COMMENT "Copying liblivekit_ffi.so to output directory"
 +              "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.so"
@@ -140,7 +117,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
      )
    endif()
  endif()
-@@ -694,7 +694,7 @@
+@@ -753,7 +753,7 @@ if(APPLE)
      set(_libdir "${_prefix}/lib")
  
      set(_livekit "${_libdir}/liblivekit.dylib")
@@ -149,7 +126,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
  
      message(STATUS "macOS fixup: prefix=${_prefix}")
      message(STATUS "macOS fixup: libdir=${_libdir}")
-@@ -710,18 +710,18 @@
+@@ -769,18 +769,18 @@ if(APPLE)
  
      # Make the dylib's "id" relocatable
      execute_process(
@@ -172,9 +149,20 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          "${_livekit}"
        RESULT_VARIABLE _rv
      )
+--- a/cmake/uniffi_cpp.cmake
++++ b/cmake/uniffi_cpp.cmake
+@@ -25,7 +25,7 @@ if(UNIX AND NOT APPLE AND NOT LIVEKIT_FF
+   set(LIVEKIT_UNIFFI_METADATA_TARGET_DIR
+       "${LIVEKIT_CARGO_TARGET_DIR}/uniffi-cpp-metadata")
+   set(LIVEKIT_UNIFFI_METADATA_LIBRARY
+-      "${LIVEKIT_UNIFFI_METADATA_TARGET_DIR}/debug/liblivekit_ffi.so")
++      "${LIVEKIT_UNIFFI_METADATA_TARGET_DIR}/debug/liblivekit_cpp_ffi.so")
+ endif()
+ 
+ file(GLOB_RECURSE LIVEKIT_UNIFFI_BINDGEN_SOURCES CONFIGURE_DEPENDS
 --- a/src/tests/CMakeLists.txt
 +++ b/src/tests/CMakeLists.txt
-@@ -125,7 +125,7 @@
+@@ -142,7 +142,7 @@ if(UNIT_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_unit_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -183,7 +171,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_unit_tests>
        COMMENT "Copying DLLs to unit test directory"
      )
-@@ -135,7 +135,7 @@
+@@ -152,7 +152,7 @@ if(UNIT_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_unit_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -192,7 +180,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_unit_tests>
        COMMENT "Copying dylibs to unit test directory"
      )
-@@ -145,7 +145,7 @@
+@@ -162,7 +162,7 @@ if(UNIT_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_unit_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -201,7 +189,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_unit_tests>
        COMMENT "Copying shared libraries to unit test directory"
      )
-@@ -217,7 +217,7 @@
+@@ -241,7 +241,7 @@ if(INTEGRATION_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_integration_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -210,7 +198,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_integration_tests>
        COMMENT "Copying DLLs to integration test directory"
      )
-@@ -227,7 +227,7 @@
+@@ -251,7 +251,7 @@ if(INTEGRATION_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_integration_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -219,7 +207,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_integration_tests>
        COMMENT "Copying dylibs to integration test directory"
      )
-@@ -237,7 +237,7 @@
+@@ -261,7 +261,7 @@ if(INTEGRATION_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_integration_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -228,7 +216,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_integration_tests>
        COMMENT "Copying shared libraries to integration test directory"
      )
-@@ -295,7 +295,7 @@
+@@ -321,7 +321,7 @@ if(STRESS_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_stress_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -237,7 +225,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_stress_tests>
        COMMENT "Copying DLLs to stress test directory"
      )
-@@ -305,7 +305,7 @@
+@@ -331,7 +331,7 @@ if(STRESS_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_stress_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -246,7 +234,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_stress_tests>
        COMMENT "Copying dylibs to stress test directory"
      )
-@@ -315,7 +315,7 @@
+@@ -341,7 +341,7 @@ if(STRESS_TEST_SOURCES)
          $<TARGET_FILE:livekit>
          $<TARGET_FILE_DIR:livekit_stress_tests>
        COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -255,3 +243,12 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
          $<TARGET_FILE_DIR:livekit_stress_tests>
        COMMENT "Copying shared libraries to stress test directory"
      )
+@@ -389,7 +389,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+       $<TARGET_FILE:livekit>
+       $<TARGET_FILE_DIR:livekit_memory_tester>
+     COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-      "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.so"
++      "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.so"
+       $<TARGET_FILE_DIR:livekit_memory_tester>
+     COMMENT "Copying shared libraries next to livekit_memory_tester"
+   )

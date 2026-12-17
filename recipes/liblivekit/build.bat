@@ -13,14 +13,15 @@ set "LIBCLANG_PATH=%BUILD_PREFIX%\Library\bin"
 :: see variants.yaml
 set CC_x86_64_pc_windows_msvc=clang-cl
 set CXX_x86_64_pc_windows_msvc=clang-cl
-:: CMakeLists.txt expects the library in target\release on Windows
-set CARGO_BUILD_TARGET=
+:: MSVC fails with long paths
+set "CARGO_TARGET_DIR=%SRC_DIR%\t"
 :: the bundled copy, see patches/rust-0002
 del /s /q client-sdk-rust\soxr-sys\src\*.c client-sdk-rust\soxr-sys\src\*.h
 
 cmake %CMAKE_ARGS% -S . -B build -G Ninja ^
   -DLIVEKIT_VERSION="%PKG_VERSION%" ^
   -DLIVEKIT_USE_SYSTEM_DEPS=ON ^
+  -DRUST_TARGET_TRIPLE="%CARGO_BUILD_TARGET%" ^
   -DLIVEKIT_BUILD_TESTS=ON
 if errorlevel 1 exit /b 1
 cmake --build build

@@ -43,10 +43,10 @@ index b5a18d0..53759fd 100644
  
  }  //  namespace webrtc
 diff --git a/rtc_base/openssl_adapter.cc b/rtc_base/openssl_adapter.cc
-index b80e665..1f3dd28 100644
+index 1773b34..fc80557 100644
 --- a/rtc_base/openssl_adapter.cc
 +++ b/rtc_base/openssl_adapter.cc
-@@ -846,7 +846,7 @@ enum ssl_verify_result_t OpenSSLAdapter::SSLVerifyInternal(SSL* ssl,
+@@ -864,7 +864,7 @@ enum ssl_verify_result_t OpenSSLAdapter::SSLVerifyInternal(SSL* ssl,
    std::vector<std::unique_ptr<SSLCertificate>> certs;
    for (size_t i = 0; i < sk_CRYPTO_BUFFER_num(chain); ++i) {
      certs.emplace_back(new BoringSSLCertificate(
@@ -55,7 +55,7 @@ index b80e665..1f3dd28 100644
    }
  
    SSLCertChain cert_chain(std::move(certs));
-@@ -932,7 +932,7 @@ int OpenSSLAdapter::SSLVerifyInternal(int previous_status,
+@@ -950,7 +950,7 @@ int OpenSSLAdapter::SSLVerifyInternal(int previous_status,
        RTC_LOG(LS_ERROR) << "Failed to allocate CRYPTO_BUFFER.";
        return previous_status;
      }

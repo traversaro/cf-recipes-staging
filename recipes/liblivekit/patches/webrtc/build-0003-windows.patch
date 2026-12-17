@@ -4,7 +4,7 @@ The copy also asks for the debugger of the Windows SDK, that may not be installe
 
 --- a/config/win/BUILD.gn
 +++ b/config/win/BUILD.gn
-@@ -524,7 +524,7 @@
+@@ -528,7 +528,7 @@
        configs = [ ":dynamic_crt" ]
      } else {
        # Desktop Windows: static CRT.

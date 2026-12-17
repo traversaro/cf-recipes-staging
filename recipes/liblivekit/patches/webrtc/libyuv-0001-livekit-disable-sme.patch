@@ -3,10 +3,10 @@ Do not build the SME code
 Origin: livekit/rust-sdks/webrtc-sys/libwebrtc/patches/disable_sme_for_libyuv.patch
 
 diff --git a/libyuv.gni b/libyuv.gni
-index 3334df7..983e4d2 100644
+index 272277a..29c5d1f 100644
 --- a/libyuv.gni
 +++ b/libyuv.gni
-@@ -24,7 +24,7 @@ declare_args() {
+@@ -23,7 +23,7 @@ declare_args() {
    # errors on Fuchsia, macOS, and compilation errors on Windows.
    # TODO: bug 359006069 - Remove the restriction after the linker and
    # compilation errors are fixed.

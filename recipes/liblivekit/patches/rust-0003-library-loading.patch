@@ -13,26 +13,26 @@ embeds Python would mix two versions.
 
 --- a/livekit-ffi/Cargo.toml
 +++ b/livekit-ffi/Cargo.toml
-@@ -52,4 +52,5 @@
- livekit-api = { workspace = true }
+@@ -179,4 +179,5 @@ android = { no-default-features = true,
+ dart = { no-default-features = true, features = ["core-modules"], crate-type = "cdylib" }
  
  [lib]
 +name = "livekit_cpp_ffi"
  crate-type = ["lib", "staticlib", "cdylib"]
 --- a/livekit-ffi/build.rs
 +++ b/livekit-ffi/build.rs
-@@ -48,12 +48,14 @@
-         "windows" => {}
-         "linux" => {
-             println!("cargo:rustc-link-lib=static=webrtc");
-+            println!("cargo:rustc-cdylib-link-arg=-Wl,-Bsymbolic");
-         }
-         "android" => {
-             webrtc_sys_build::configure_jni_symbols().unwrap();
-         }
-         "macos" | "ios" => {
-             println!("cargo:rustc-link-arg=-ObjC");
-+            println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/liblivekit_cpp_ffi.dylib");
-         }
-         _ => {
-             panic!("Unsupported target, {}", target_os);
+@@ -64,12 +64,14 @@ mod room_apis {
+             "windows" => {}
+             "linux" => {
+                 println!("cargo:rustc-link-lib=static=webrtc");
++                println!("cargo:rustc-cdylib-link-arg=-Wl,-Bsymbolic");
+             }
+             "android" => {
+                 webrtc_sys_build::configure_jni_symbols().unwrap();
+             }
+             "macos" | "ios" => {
+                 println!("cargo:rustc-link-arg=-ObjC");
++                println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/liblivekit_cpp_ffi.dylib");
+             }
+             _ => {
+                 panic!("Unsupported target, {}", target_os);

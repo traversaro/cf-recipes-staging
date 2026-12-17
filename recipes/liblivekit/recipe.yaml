@@ -8,7 +8,7 @@ schema_version: 1
 # webrtc-sys/libwebrtc/patches.
 
 context:
-  version: "1.9.0"
+  version: "1.13.2"
 
 package:
   # `livekit` is the Python SDK. The library is called liblivekit.
@@ -17,19 +17,19 @@ package:
 
 source:
   - url: https://github.com/livekit/client-sdk-cpp/archive/refs/tags/v${{ version }}.tar.gz
-    sha256: c838acf4ff09d1c5d2f6860d216f4825834bff16b1db0fc51fa8ff9bf1900a99
+    sha256: 8f81f0ec95e6c04d6608c611d2870337149a555e360a070188301c08c6974a00
     patches:
       - patches/0001-use-system-dependencies.patch
       - patches/0002-library-name.patch
-  - url: https://github.com/livekit/rust-sdks/archive/1a477bc422c6890537b3bcdb017f0ac094d49661.tar.gz
-    sha256: 7f1f2769819dad426ac79911ad58d3de28e60f9b07c8c7b7cdeb50514d18784e
+  - url: https://github.com/livekit/rust-sdks/archive/2a6809013a85f75f3bc3e8767213059e7634f59e.tar.gz
+    sha256: d251fa4c9f6e6cd701213aa8cb261321fb64236bb1b762a854161cb4d952e27b
     target_directory: client-sdk-rust
     patches:
       - patches/rust-0001-webrtc-with-system-libraries.patch
       - patches/rust-0002-system-soxr.patch
       - patches/rust-0003-library-loading.patch
-  - url: https://github.com/livekit/protocol/archive/462a90c7dc5fb3e17eea463e3adead5c3b17fa34.tar.gz
-    sha256: 494e7f12e53d507b5849072a2c24ab96131289afb5307fe83a9d5b73f662a2f2
+  - url: https://github.com/livekit/protocol/archive/d234edab32b0a9bdad57a7ec93d41bb2db33f1fe.tar.gz
+    sha256: f1bd0f05d0e524344e9d4ef615ac8403b68d715139597aa94df6d6f08b2d4636
     target_directory: client-sdk-rust/livekit-protocol/protocol
   # the archives of googlesource.com are not reproducible
   - git: https://chromium.googlesource.com/libyuv/libyuv
@@ -40,9 +40,9 @@ source:
   - url: https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v${{ version }}/data/welcome.wav
     sha256: e5a61a07be0392ac689876d33b92b75dc73442217188ff5d7ed23e7597d1ae98
     target_directory: lfs
-  # WebRTC, branch m144_release of LiveKit's fork
-  - url: https://github.com/webrtc-sdk/webrtc/archive/aaeeee8077eb0a4cad1c9494e9c6433c751ef663.tar.gz
-    sha256: bec2b27f4a4502ea332cb1befaf3ad71a4c7e4b00a0ffd989b9d34043dd0d824
+  # WebRTC, branch m150_release of LiveKit's fork
+  - url: https://github.com/webrtc-sdk/webrtc/archive/51c367e209f8f12b39bd8dd0ca70bf588f42cb48.tar.gz
+    sha256: df28e0c2d8628d7a9bb0c328bbba5fd783295a45a89762cc2d8a4e6aee32bcbc
     target_directory: webrtc
     patches:
       - patches/webrtc/0001-livekit-add-deps.patch
@@ -51,63 +51,59 @@ source:
       - patches/webrtc/0004-build-with-libstdcxx.patch
       - patches/webrtc/0005-macos-objc.patch
   # pinned by its DEPS file, see webrtc_sources.py
-  - url: https://github.com/webrtc-sdk/build/archive/be1a8f6dcd7df7e46320192c5e2f364e50d79bbf.tar.gz
-    sha256: 93a285ce9e98124a7cb181f0dfbeb93c514011c683bdf9e6c591bd040e0f9691
+  - url: https://github.com/webrtc-sdk/build/archive/d2fe8a958bfecec159f7a478ba487e41dd635a13.tar.gz
+    sha256: d926701f0b8c004afdcef6c11daa58400f8fb9b560e01cc6aa7ecf4f684e940c
     target_directory: webrtc/build
     patches:
       - patches/webrtc/build-0001-livekit-disable-crel.patch
       - patches/webrtc/build-0002-system-libvpx-header.patch
       - patches/webrtc/build-0003-windows.patch
   - git: https://chromium.googlesource.com/chromium/src/buildtools
-    rev: aec4f3c79e5af648386819cbe7f6e67206385ece
+    rev: 17495e454aae81b581e8b3caccbb53054509b280
     depth: 1
     target_directory: webrtc/buildtools
   - git: https://chromium.googlesource.com/chromium/src/testing
-    rev: 9b3d3d6543ec7bd1d15fbb60da594103d2720ac7
+    rev: 5c19204b6395adfad25f83bbbd56439af9f86f7f
     depth: 1
     target_directory: webrtc/testing
     patches:
       - patches/webrtc/testing-0001-no-catapult.patch
   - git: https://chromium.googlesource.com/chromium/src/tools
-    rev: 8993ecb8d92d9571c0f78e22a90b71783fe696d8
+    rev: 8e4d26ef387bfa4c07e66dd1c7399c3d53ef1451
     depth: 1
     target_directory: webrtc/tools
   - git: https://chromium.googlesource.com/chromium/src/third_party
-    rev: a3b630c291f1cf3b711687b1c4be322d3015512e
+    rev: 7c92732938de0ef7e28f5da231994723f938f407
     depth: 1
     target_directory: webrtc/third_party
   - git: https://boringssl.googlesource.com/boringssl.git
-    rev: b94d71f87ff943a617d77f3ff029f9a01a1ec6bc
+    rev: f91f1447397c6719f9774dfb8e67329378e1f3d3
     depth: 1
     target_directory: webrtc/third_party/boringssl/src
-  - git: https://chromium.googlesource.com/external/github.com/google/crc32c.git
-    rev: d3d60ac6e0f16780bcfcc825385e1d338801a558
-    depth: 1
-    target_directory: webrtc/third_party/crc32c/src
   - git: https://chromium.googlesource.com/chromium/deps/libsrtp.git
-    rev: a52756acb1c5e133089c798736dd171567df11f5
+    rev: cd5d177bf1fde755ddb4c7f0d9ff7693f8b49e5e
     depth: 1
     target_directory: webrtc/third_party/libsrtp
   - git: https://chromium.googlesource.com/libyuv/libyuv.git
-    rev: 4825d9b29eea4dac24607245db7ec7d4c41c1964
+    rev: de63bd90f4396313f864ad58b65279e7894451a9
     depth: 1
     target_directory: webrtc/third_party/libyuv
     patches:
       - patches/webrtc/libyuv-0001-livekit-disable-sme.patch
   - git: https://chromium.googlesource.com/external/github.com/google/perfetto.git
-    rev: a8060b7bea06166ac541ce97670053882375e309
+    rev: 82ad4b69cbaf64e26c639061b1712756a9cc5e20
     depth: 1
     target_directory: webrtc/third_party/perfetto
   - if: win
     then:
       # not on conda-forge for Windows
       - git: https://chromium.googlesource.com/webm/libvpx.git
-        rev: 9a7674e1a83d1261a49776c8794b87c9bccc85d7
+        rev: 31af37b1bd2774d11a932c1cd9a3849328375f64
         depth: 1
         target_directory: webrtc/third_party/libvpx/source/libvpx
       # only used while compiling, for BoringSSL and libvpx
       - git: https://chromium.googlesource.com/chromium/deps/nasm.git
-        rev: af5eeeb054bebadfbb79c7bcd100a95e2ad4525f
+        rev: 525a09a813be0f75b646ee93fc2a31c27b87d722
         depth: 1
         target_directory: webrtc/third_party/nasm
 
@@ -236,7 +232,6 @@ about:
     - webrtc/modules/third_party/g722/LICENSE
     - webrtc/third_party/abseil-cpp/LICENSE
     - webrtc/third_party/boringssl/src/LICENSE
-    - webrtc/third_party/crc32c/src/LICENSE
     - webrtc/third_party/libsrtp/LICENSE
     - webrtc/third_party/libyuv/LICENSE
     - webrtc/third_party/perfetto/LICENSE

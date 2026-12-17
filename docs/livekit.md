@@ -47,14 +47,14 @@ code, but:
 livekit-server (Go)                          new feedstock
    |  used by the tests of both SDKs
    ├── livekit      Python SDK, with WebRTC M150    existing livekit-feedstock
-   └── liblivekit   C++ SDK, with WebRTC M144       new feedstock livekit-client-sdk-cpp
+   └── liblivekit   C++ SDK, with WebRTC M150       new feedstock livekit-client-sdk-cpp
 ```
 
 | Recipe | Version | Platforms | Target |
 |---|---|---|---|
 | [`recipes/livekit-server`](../recipes/livekit-server) | 1.14.0 | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | staged-recipes |
 | [`recipes/livekit`](../recipes/livekit) | 1.3.0 | the same, as the current package | livekit-feedstock |
-| [`recipes/liblivekit`](../recipes/liblivekit) | 1.9.0 | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | staged-recipes |
+| [`recipes/liblivekit`](../recipes/liblivekit) | 1.13.2 | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | staged-recipes |
 
 ### Names
 
@@ -67,11 +67,10 @@ livekit-server (Go)                          new feedstock
 ### WebRTC
 
 * **There is no `libwebrtc` package: each SDK compiles its own copy from source** and
-  links it statically into `livekit_ffi`. A package would have one user per version: the
-  two SDKs use different milestones (M150 and M144), the C++ interface changes with every
-  commit, and the static library is only an intermediate file that is not installed. The
-  first version of this prototype had a shared `livekit-libwebrtc` package, see the history
-  of the pull request.
+  links it statically into `livekit_ffi`. The C++ interface changes with every commit, so a
+  package would only fit releases of the two SDKs with the same WebRTC, and the static library
+  is only an intermediate file that is not installed. The current releases do use the same one
+  (M150): the sources, the patches and `build_webrtc.*` are identical in the two recipes.
 * The price is compiling about 2300 C++ files in both feedstocks, for each release and
   platform. With the tests a build takes 30-40 minutes on Linux and osx-arm64, about 65 on
   Windows and 100 on osx-64.
@@ -93,15 +92,21 @@ livekit-server (Go)                          new feedstock
 
 ### SDKs
 
-* For the same reasons each SDK has its own `livekit_ffi`: the protocol between the two is
-  internal, and the current releases need different versions (0.14.0 and 0.12.75).
-* The two versions can be in the same process, for example if a Python program also uses an
-  extension based on the C++ SDK. With the names of upstream they were mixed: on Windows and
+* Each SDK also has its own `livekit_ffi`. Its version does not follow the versions of the
+  SDKs: each release contains the commit of `rust-sdks` that it pins (now 0.17.0 in the C++
+  SDK and 0.14.0 in the Python SDK). From July to mid December 2026 the two latest releases
+  had the same version on 42 of 171 days.
+* One copy for both would not work in a single process anyway: the library has one callback
+  for the events, and the SDK that starts last gets the events of both. When this happened by
+  accident the process ended with `FFI Panic`.
+* So the two copies have to stay apart. They export 403 functions with the same names: the C
+  API, and the bridge between Rust and WebRTC that the `cxx` crate generates (mangled Rust
+  functions, WebRTC and BoringSSL are not exported). With the names of upstream, on Windows and
   macOS the C++ SDK used the library of the Python SDK if that was loaded first, and on Linux
-  163 functions of the Python library ran the code of the C++ one if the application was
-  linked to `liblivekit`. So the library of the C++ SDK is called `livekit_cpp_ffi`, and on
-  Linux both are linked with `-Bsymbolic`. [`tests/livekit-both`](../tests/livekit-both)
-  makes calls with both SDKs in one process.
+  163 functions of the Python library ran the code of the C++ one in an application linked to
+  `liblivekit`. Here the library of the C++ SDK is called `livekit_cpp_ffi`, and on Linux both
+  are linked with `-Bsymbolic`. [`tests/livekit-both`](../tests/livekit-both) makes calls with
+  both SDKs in one process.
 * libsoxr comes from conda-forge. Rust crates are linked statically as usual, with their
   licences collected by `cargo-bundle-licenses`.
 * C++: Protobuf, Abseil, spdlog, nlohmann_json and GoogleTest from conda-forge instead

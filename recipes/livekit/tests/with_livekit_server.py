@@ -96,4 +96,6 @@ with open("livekit-server.log", "w") as log:
     finally:
         server.terminate()
         server.wait(30)
+if status:
+    print("End of the log of livekit-server:", *open("livekit-server.log").readlines()[-100:], sep="\n")
 sys.exit(status)

@@ -21,7 +21,7 @@ before being proposed to `conda-forge/staged-recipes` or to the feedstocks.
 | [`recipes/casadi`](recipes/casadi) | 3.8.2 | casadi-feedstock (supersedes #147) | split outputs, abi3, `casadi-uno`; all output tests pass on the 4 platforms |
 | [`recipes/livekit-server`](recipes/livekit-server) | 1.14.0 | staged-recipes (new feedstock) | LiveKit media server, see [docs/livekit.md](docs/livekit.md) |
 | [`recipes/livekit`](recipes/livekit) | 1.3.0 | livekit-feedstock | Python SDK, with WebRTC from source |
-| [`recipes/liblivekit`](recipes/liblivekit) | 1.9.0 | staged-recipes (new feedstock) | C++ SDK, with WebRTC from source |
+| [`recipes/liblivekit`](recipes/liblivekit) | 1.13.2 | staged-recipes (new feedstock) | C++ SDK, with WebRTC from source |
 
 ## CI
 

@@ -3,20 +3,18 @@ Build also the targets that webrtc-sys needs (frame cryptor, log sinks, simulcas
 Origin: livekit/rust-sdks/webrtc-sys/libwebrtc/patches/add_deps.patch
 
 diff --git a/BUILD.gn b/BUILD.gn
-index 4f54d90..6141929 100644
+index b484f5b..378349c 100644
 --- a/BUILD.gn
 +++ b/BUILD.gn
-@@ -24,6 +24,9 @@
- import("//build/config/linux/pkg_config.gni")
+@@ -25,6 +25,7 @@ import("//build/config/linux/pkg_config.gni")
  import("//build/config/sanitizers/sanitizers.gni")
+ import("//testing/test.gni")
  import("webrtc.gni")
 +import("//third_party/libaom/options.gni")
-+
-+
- if (rtc_enable_protobuf) {
-   import("//third_party/protobuf/proto_library.gni")
- }
-@@ -329,6 +332,10 @@ config("common_config") {
+ 
+ if (rtc_rust) {
+   import("//build/rust/rust_unit_tests_group.gni")
+@@ -332,6 +333,10 @@ config("common_config") {
      defines += [ "WEBRTC_INCLUDE_INTERNAL_AUDIO_DEVICE" ]
    }
  
@@ -27,9 +25,9 @@ index 4f54d90..6141929 100644
    if (rtc_libvpx_build_vp9) {
      defines += [ "RTC_ENABLE_VP9" ]
    }
-@@ -567,6 +574,10 @@ if (!build_with_chromium) {
+@@ -564,6 +569,10 @@ if (!build_with_chromium) {
+       "pc:libjingle_peerconnection",
        "pc:rtc_pc",
-       "sdk",
        "video",
 +      "//third_party/zlib",
 +      "rtc_base:log_sinks",

@@ -19,6 +19,9 @@ export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${CONDA_BUILD_SYSROOT}"
 # the bundled copy, see patches/rust-0002
 find client-sdk-rust/soxr-sys/src -name '*.[ch]' -delete
 
+# The generator of the UniFFI bindings reads these symbols, they are removed at the end
+[[ "${target_platform}" == linux-* ]] && export CARGO_PROFILE_RELEASE_STRIP=none
+
 run_tests=OFF
 [[ "${build_platform}" == "${target_platform}" ]] && run_tests=ON
 
@@ -26,6 +29,7 @@ cmake ${CMAKE_ARGS} -S . -B build -G Ninja \
   -DLIVEKIT_VERSION="${PKG_VERSION}" \
   -DLIVEKIT_USE_SYSTEM_PROTOBUF=ON \
   -DLIVEKIT_USE_SYSTEM_DEPS=ON \
+  -DLIVEKIT_FFI_UNSTRIPPED=ON \
   -DRUST_TARGET_TRIPLE="${CARGO_BUILD_TARGET}" \
   -DLIVEKIT_BUILD_TESTS="${run_tests}"
 cmake --build build
@@ -37,11 +41,12 @@ if [[ "${run_tests}" == ON ]]; then
   # * DefineDuplicateSchemaFails expects that a schema cannot be replaced. The server allows
   #   it since 1.14.0 (livekit/livekit#5183), upstream tests this release with 1.13.3
   # * ServerDeletedRoom calls the LiveKit CLI (lk), that is not on conda-forge
-  python "${RECIPE_DIR}/tests/with_livekit_server.py" build/bin/livekit_integration_tests \
+  RUST_LOG="error,livekit_datatrack::remote::pipeline=debug" python "${RECIPE_DIR}/tests/with_livekit_server.py" build/bin/livekit_integration_tests \
     --gtest_filter='-PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally'
 fi
 
 cmake --install build
+[[ "${target_platform}" == linux-* ]] && "${STRIP}" "${PREFIX}/lib/liblivekit_cpp_ffi.so"
 pushd client-sdk-rust
 cargo-bundle-licenses --format yaml --output THIRDPARTY.yml
 popd
