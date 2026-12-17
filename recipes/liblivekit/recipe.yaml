@@ -20,13 +20,14 @@ source:
     sha256: c838acf4ff09d1c5d2f6860d216f4825834bff16b1db0fc51fa8ff9bf1900a99
     patches:
       - patches/0001-use-system-dependencies.patch
+      - patches/0002-library-name.patch
   - url: https://github.com/livekit/rust-sdks/archive/1a477bc422c6890537b3bcdb017f0ac094d49661.tar.gz
     sha256: 7f1f2769819dad426ac79911ad58d3de28e60f9b07c8c7b7cdeb50514d18784e
     target_directory: client-sdk-rust
     patches:
       - patches/rust-0001-webrtc-with-system-libraries.patch
       - patches/rust-0002-system-soxr.patch
-      - patches/rust-0003-macos-install-name.patch
+      - patches/rust-0003-library-loading.patch
   - url: https://github.com/livekit/protocol/archive/462a90c7dc5fb3e17eea463e3adead5c3b17fa34.tar.gz
     sha256: 494e7f12e53d507b5849072a2c24ab96131289afb5307fe83a9d5b73f662a2f2
     target_directory: client-sdk-rust/livekit-protocol/protocol
@@ -189,10 +190,10 @@ tests:
       lib:
         - livekit
         - if: unix
-          then: livekit_ffi
+          then: livekit_cpp_ffi
       files:
         - if: win
-          then: Library/bin/livekit_ffi.dll
+          then: Library/bin/livekit_cpp_ffi.dll
   - script:
       - cmake-package-check LiveKit --targets LiveKit::livekit
       - if: unix

@@ -1,0 +1,257 @@
+Give the Rust library another name than in the Python SDK
+
+Windows and macOS use a library that is already loaded if it has the same name. Without this,
+if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of another version.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -288,11 +288,11 @@
+ if(WIN32)
+   add_library(livekit_ffi SHARED IMPORTED GLOBAL)
+   # DLL import libraries (.dll.lib)
+-  set(RUST_IMPLIB_DEBUG   "${RUST_ROOT}/target/debug/livekit_ffi.dll.lib")
+-  set(RUST_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_ffi.dll.lib")
++  set(RUST_IMPLIB_DEBUG   "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll.lib")
++  set(RUST_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll.lib")
+   # Actual DLL files
+-  set(RUST_DLL_DEBUG      "${RUST_ROOT}/target/debug/livekit_ffi.dll")
+-  set(RUST_DLL_RELEASE    "${RUST_ROOT}/target/release/livekit_ffi.dll")
++  set(RUST_DLL_DEBUG      "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll")
++  set(RUST_DLL_RELEASE    "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll")
+   # For OUTPUT dependency checking
+   set(RUST_LIB_DEBUG   "${RUST_IMPLIB_DEBUG}")
+   set(RUST_LIB_RELEASE "${RUST_IMPLIB_RELEASE}")
+@@ -314,8 +314,8 @@
+ elseif(APPLE)
+   # macOS: use dynamic library (.dylib) to isolate Debug/Release ABI differences
+   add_library(livekit_ffi SHARED IMPORTED GLOBAL)
+-  set(RUST_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_ffi.dylib")
+-  set(RUST_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_ffi.dylib")
++  set(RUST_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_cpp_ffi.dylib")
++  set(RUST_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_cpp_ffi.dylib")
+   
+   set_target_properties(livekit_ffi PROPERTIES
+     IMPORTED_CONFIGURATIONS "Debug;Release;RelWithDebInfo;MinSizeRel"
+@@ -329,8 +329,8 @@
+ else()
+   # Linux: use dynamic library (.so) to isolate Debug/Release ABI differences
+   add_library(livekit_ffi SHARED IMPORTED GLOBAL)
+-  set(RUST_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_ffi.so")
+-  set(RUST_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_ffi.so")
++  set(RUST_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_cpp_ffi.so")
++  set(RUST_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_cpp_ffi.so")
+   
+   set_target_properties(livekit_ffi PROPERTIES
+     IMPORTED_CONFIGURATIONS "Debug;Release;RelWithDebInfo;MinSizeRel"
+@@ -499,70 +499,70 @@
+   # Copy livekit_ffi library to output directory alongside livekit library
+   if(WIN32)
+     # Copy both DLL and import library
+-    set(FFI_DLL_DEBUG     "${RUST_ROOT}/target/debug/livekit_ffi.dll")
+-    set(FFI_DLL_RELEASE   "${RUST_ROOT}/target/release/livekit_ffi.dll")
+-    set(FFI_IMPLIB_DEBUG  "${RUST_ROOT}/target/debug/livekit_ffi.dll.lib")
+-    set(FFI_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_ffi.dll.lib")
++    set(FFI_DLL_DEBUG     "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll")
++    set(FFI_DLL_RELEASE   "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll")
++    set(FFI_IMPLIB_DEBUG  "${RUST_ROOT}/target/debug/livekit_cpp_ffi.dll.lib")
++    set(FFI_IMPLIB_RELEASE "${RUST_ROOT}/target/release/livekit_cpp_ffi.dll.lib")
+     
+     # Copy DLL file
+     add_custom_command(
+       TARGET livekit POST_BUILD
+       COMMAND ${CMAKE_COMMAND} -E copy
+               "$<IF:$<CONFIG:Debug>,${FFI_DLL_DEBUG},${FFI_DLL_RELEASE}>"
+-              "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll"
+-      COMMENT "Copying livekit_ffi.dll to output directory"
++              "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll"
++      COMMENT "Copying livekit_cpp_ffi.dll to output directory"
+     )
+     # Copy import library
+     add_custom_command(
+       TARGET livekit POST_BUILD
+       COMMAND ${CMAKE_COMMAND} -E copy
+               "$<IF:$<CONFIG:Debug>,${FFI_IMPLIB_DEBUG},${FFI_IMPLIB_RELEASE}>"
+-              "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll.lib"
+-      COMMENT "Copying livekit_ffi.dll.lib to output directory"
++              "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll.lib"
++      COMMENT "Copying livekit_cpp_ffi.dll.lib to output directory"
+     )
+   elseif(APPLE)
+     # macOS: copy .dylib
+-    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_ffi.dylib")
+-    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_ffi.dylib")
++    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_cpp_ffi.dylib")
++    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_cpp_ffi.dylib")
+     add_custom_command(
+       TARGET livekit POST_BUILD
+       COMMAND ${CMAKE_COMMAND} -E copy
+               "$<IF:$<CONFIG:Debug>,${FFI_LIB_DEBUG},${FFI_LIB_RELEASE}>"
+-              "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.dylib"
+-      COMMENT "Copying liblivekit_ffi.dylib to output directory"
++              "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.dylib"
++      COMMENT "Copying liblivekit_cpp_ffi.dylib to output directory"
+     )
+-    # Fix the dylib "id" of liblivekit_ffi.dylib
++    # Fix the dylib "id" of liblivekit_cpp_ffi.dylib
+     add_custom_command(
+       TARGET livekit POST_BUILD
+       COMMAND /usr/bin/install_name_tool
+-              -id "@rpath/liblivekit_ffi.dylib"
+-              "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.dylib"
+-      COMMENT "Fix install_name id for liblivekit_ffi.dylib"
++              -id "@rpath/liblivekit_cpp_ffi.dylib"
++              "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.dylib"
++      COMMENT "Fix install_name id for liblivekit_cpp_ffi.dylib"
+       VERBATIM
+     )
+ 
+-    # Fix liblivekit.dylib to depend on @rpath/liblivekit_ffi.dylib
++    # Fix liblivekit.dylib to depend on @rpath/liblivekit_cpp_ffi.dylib
+     add_custom_command(
+       TARGET livekit POST_BUILD
+       COMMAND /usr/bin/install_name_tool
+-              -change "${RUST_TARGET_DIR}/release/deps/liblivekit_ffi.dylib"
+-                      "@rpath/liblivekit_ffi.dylib"
+-              -change "${RUST_TARGET_DIR}/debug/deps/liblivekit_ffi.dylib"
+-                      "@rpath/liblivekit_ffi.dylib"
++              -change "${RUST_TARGET_DIR}/release/deps/liblivekit_cpp_ffi.dylib"
++                      "@rpath/liblivekit_cpp_ffi.dylib"
++              -change "${RUST_TARGET_DIR}/debug/deps/liblivekit_cpp_ffi.dylib"
++                      "@rpath/liblivekit_cpp_ffi.dylib"
+               "$<TARGET_FILE:livekit>"
+-      COMMENT "Fix dependency path in liblivekit.dylib -> liblivekit_ffi.dylib"
++      COMMENT "Fix dependency path in liblivekit.dylib -> liblivekit_cpp_ffi.dylib"
+       VERBATIM
+     )
+   else()
+     # Linux: copy .so
+-    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_ffi.so")
+-    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_ffi.so")
++    set(FFI_LIB_DEBUG   "${RUST_TARGET_DIR}/debug/liblivekit_cpp_ffi.so")
++    set(FFI_LIB_RELEASE "${RUST_TARGET_DIR}/release/liblivekit_cpp_ffi.so")
+     add_custom_command(
+       TARGET livekit POST_BUILD
+       COMMAND ${CMAKE_COMMAND} -E copy
+               "$<IF:$<CONFIG:Debug>,${FFI_LIB_DEBUG},${FFI_LIB_RELEASE}>"
+-              "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.so"
+-      COMMENT "Copying liblivekit_ffi.so to output directory"
++              "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.so"
++      COMMENT "Copying liblivekit_cpp_ffi.so to output directory"
+     )
+   endif()
+ endif()
+@@ -694,7 +694,7 @@
+     set(_libdir "${_prefix}/lib")
+ 
+     set(_livekit "${_libdir}/liblivekit.dylib")
+-    set(_ffi     "${_libdir}/liblivekit_ffi.dylib")
++    set(_ffi     "${_libdir}/liblivekit_cpp_ffi.dylib")
+ 
+     message(STATUS "macOS fixup: prefix=${_prefix}")
+     message(STATUS "macOS fixup: libdir=${_libdir}")
+@@ -710,18 +710,18 @@
+ 
+     # Make the dylib's "id" relocatable
+     execute_process(
+-      COMMAND /usr/bin/install_name_tool -id "@rpath/liblivekit_ffi.dylib" "${_ffi}"
++      COMMAND /usr/bin/install_name_tool -id "@rpath/liblivekit_cpp_ffi.dylib" "${_ffi}"
+       RESULT_VARIABLE _rv
+     )
+     if(NOT _rv EQUAL 0)
+       message(FATAL_ERROR "install_name_tool -id failed for ${_ffi}")
+     endif()
+ 
+-    # Make liblivekit depend on @rpath/liblivekit_ffi.dylib (replace any absolute build path)
++    # Make liblivekit depend on @rpath/liblivekit_cpp_ffi.dylib (replace any absolute build path)
+     execute_process(
+       COMMAND /usr/bin/install_name_tool
+-        -change "${RUST_ROOT}/target/release/deps/liblivekit_ffi.dylib" "@rpath/liblivekit_ffi.dylib"
+-        -change "${RUST_ROOT}/target/debug/deps/liblivekit_ffi.dylib"   "@rpath/liblivekit_ffi.dylib"
++        -change "${RUST_ROOT}/target/release/deps/liblivekit_cpp_ffi.dylib" "@rpath/liblivekit_cpp_ffi.dylib"
++        -change "${RUST_ROOT}/target/debug/deps/liblivekit_cpp_ffi.dylib"   "@rpath/liblivekit_cpp_ffi.dylib"
+         "${_livekit}"
+       RESULT_VARIABLE _rv
+     )
+--- a/src/tests/CMakeLists.txt
++++ b/src/tests/CMakeLists.txt
+@@ -125,7 +125,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_unit_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll"
++        "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll"
+         $<TARGET_FILE_DIR:livekit_unit_tests>
+       COMMENT "Copying DLLs to unit test directory"
+     )
+@@ -135,7 +135,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_unit_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.dylib"
++        "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.dylib"
+         $<TARGET_FILE_DIR:livekit_unit_tests>
+       COMMENT "Copying dylibs to unit test directory"
+     )
+@@ -145,7 +145,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_unit_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.so"
++        "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.so"
+         $<TARGET_FILE_DIR:livekit_unit_tests>
+       COMMENT "Copying shared libraries to unit test directory"
+     )
+@@ -217,7 +217,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_integration_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll"
++        "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll"
+         $<TARGET_FILE_DIR:livekit_integration_tests>
+       COMMENT "Copying DLLs to integration test directory"
+     )
+@@ -227,7 +227,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_integration_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.dylib"
++        "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.dylib"
+         $<TARGET_FILE_DIR:livekit_integration_tests>
+       COMMENT "Copying dylibs to integration test directory"
+     )
+@@ -237,7 +237,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_integration_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.so"
++        "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.so"
+         $<TARGET_FILE_DIR:livekit_integration_tests>
+       COMMENT "Copying shared libraries to integration test directory"
+     )
+@@ -295,7 +295,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_stress_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/livekit_ffi.dll"
++        "$<TARGET_FILE_DIR:livekit>/livekit_cpp_ffi.dll"
+         $<TARGET_FILE_DIR:livekit_stress_tests>
+       COMMENT "Copying DLLs to stress test directory"
+     )
+@@ -305,7 +305,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_stress_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.dylib"
++        "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.dylib"
+         $<TARGET_FILE_DIR:livekit_stress_tests>
+       COMMENT "Copying dylibs to stress test directory"
+     )
+@@ -315,7 +315,7 @@
+         $<TARGET_FILE:livekit>
+         $<TARGET_FILE_DIR:livekit_stress_tests>
+       COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-        "$<TARGET_FILE_DIR:livekit>/liblivekit_ffi.so"
++        "$<TARGET_FILE_DIR:livekit>/liblivekit_cpp_ffi.so"
+         $<TARGET_FILE_DIR:livekit_stress_tests>
+       COMMENT "Copying shared libraries to stress test directory"
+     )

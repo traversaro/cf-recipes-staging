@@ -84,7 +84,7 @@ livekit-server (Go)                          new feedstock
   conda-forge does not have there.
 * **No screen and camera capture**: `livekit-ffi` does not offer it, so X11, PipeWire,
   libdrm, libgbm and libjpeg are not needed. The linker already dropped this code.
-* Rust only exports the functions of `livekit_ffi`: BoringSSL stays private and cannot clash
+* Rust only exports its own functions: BoringSSL stays private and cannot clash
   with OpenSSL in the same process.
 * **libstdc++ on both sides**. Since M150 upstream uses Chromium's libc++, because its
   library may be linked with any version of libstdc++. Here both sides use the same one.
@@ -95,6 +95,13 @@ livekit-server (Go)                          new feedstock
 
 * For the same reasons each SDK has its own `livekit_ffi`: the protocol between the two is
   internal, and the current releases need different versions (0.14.0 and 0.12.75).
+* The two versions can be in the same process, for example if a Python program also uses an
+  extension based on the C++ SDK. With the names of upstream they were mixed: on Windows and
+  macOS the C++ SDK used the library of the Python SDK if that was loaded first, and on Linux
+  163 functions of the Python library ran the code of the C++ one if the application was
+  linked to `liblivekit`. So the library of the C++ SDK is called `livekit_cpp_ffi`, and on
+  Linux both are linked with `-Bsymbolic`. [`tests/livekit-both`](../tests/livekit-both)
+  makes calls with both SDKs in one process.
 * libsoxr comes from conda-forge. Rust crates are linked statically as usual, with their
   licences collected by `cargo-bundle-licenses`.
 * C++: Protobuf, Abseil, spdlog, nlohmann_json and GoogleTest from conda-forge instead
@@ -158,7 +165,7 @@ this in every frame: the test then failed in 2 of 9 runs on linux-64, and all fo
 |---|---|
 | No binary repackaging ([#33612](https://github.com/conda-forge/staged-recipes/pull/33612), [#31888](https://github.com/conda-forge/staged-recipes/pull/31888), [#31023](https://github.com/conda-forge/staged-recipes/pull/31023)) | `libwebrtc` is compiled; this is the reason for most of the work |
 | Sources with a hash, devendor what is easy, run a subset of the upstream tests ([#34661](https://github.com/conda-forge/staged-recipes/pull/34661)) | Archives with sha256 except googlesource.com; codecs, libsoxr, Protobuf, spdlog from conda-forge; the bundled copies are not downloaded |
-| Shared libraries, CFEP-18 ([#33973](https://github.com/conda-forge/staged-recipes/pull/33973)) | `liblivekit` and `liblivekit_ffi`; no static library is installed |
+| Shared libraries, CFEP-18 ([#33973](https://github.com/conda-forge/staged-recipes/pull/33973)) | `liblivekit` and `liblivekit_cpp_ffi`; no static library is installed |
 | `x.x.x` if upstream promises no stable ABI ([#32986](https://github.com/conda-forge/staged-recipes/pull/32986), [#32688](https://github.com/conda-forge/staged-recipes/pull/32688)) | `run_exports` of `liblivekit` |
 | Leave dependencies to `run_exports` ([#31131](https://github.com/conda-forge/staged-recipes/pull/31131), [#27832](https://github.com/conda-forge/staged-recipes/pull/27832)) | No library is listed in `run` |
 | Compare names with Repology ([#34470](https://github.com/conda-forge/staged-recipes/pull/34470)) | See [Names](#names) |
@@ -178,8 +185,9 @@ this in every frame: the test then failed in 2 of 9 runs on linux-64, and all fo
 Upstream:
 
 * `client-sdk-cpp`: the CMake options of `0001-use-system-dependencies.patch`.
-* `rust-sdks`: system libraries for WebRTC and libsoxr, and the install name on macOS. Without the
-  last one `liblivekit.dylib` loads `liblivekit_ffi.dylib` from the build directory.
+* `rust-sdks`: system libraries for WebRTC and libsoxr, `-Bsymbolic` on Linux, and the install
+  name on macOS. Without the last one `liblivekit.dylib` loads `liblivekit_ffi.dylib` from the build directory.
+* `client-sdk-cpp` and `python-sdks`: different names for their `livekit_ffi`.
 * `livekit`: the two tests that depend on timing.
 
 ## Not done
