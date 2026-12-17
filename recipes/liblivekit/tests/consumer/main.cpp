@@ -1,6 +1,7 @@
 // Start the SDK, and create a track: this also needs liblivekit_ffi and WebRTC
 #include <livekit/livekit.h>
 
+#include <iostream>
 #include <memory>
 
 int main() {
@@ -11,5 +12,6 @@ int main() {
     if (!track) return 1;
   }
   livekit::shutdown();
+  std::cout << "created a track" << std::endl;
   return 0;
 }

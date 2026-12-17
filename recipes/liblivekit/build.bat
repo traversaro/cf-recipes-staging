@@ -26,12 +26,17 @@ if errorlevel 1 exit /b 1
 cmake --build build
 if errorlevel 1 exit /b 1
 
-:: the same tests as build.sh, that has the explanations
+:: The same tests as build.sh, that has the explanations.
+:: PATH: the build environment has another version of abseil_dll.dll. A program that cannot
+:: load its DLLs has a negative exit code, that `if errorlevel 1` ignores.
+setlocal
+set "PATH=%LIBRARY_BIN%;%PATH%"
 build\bin\livekit_unit_tests
-if errorlevel 1 exit /b 1
+if %errorlevel% neq 0 exit /b 1
 python "%RECIPE_DIR%\tests\with_livekit_server.py" build\bin\livekit_integration_tests ^
   --gtest_filter=-PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally
-if errorlevel 1 exit /b 1
+if %errorlevel% neq 0 exit /b 1
+endlocal
 
 cmake --install build
 if errorlevel 1 exit /b 1
