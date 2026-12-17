@@ -26,6 +26,7 @@ jobs:
             https://github.com/livekit/rust-sdks/archive/2a6809013a85f75f3bc3e8767213059e7634f59e.tar.gz \
             https://github.com/livekit/protocol/archive/9522c5ac7a1d89ffccca4c48ccb51fcf5977a990.tar.gz \
             https://github.com/livekit/protocol/archive/d234edab32b0a9bdad57a7ec93d41bb2db33f1fe.tar.gz \
+            https://github.com/livekit/uniffi-bindgen-cpp/archive/e558880e4bd8835beb2c65f92d4195c7985ecdcc.tar.gz \
             https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v1.13.2/data/welcome.wav \
             ; do
             echo "$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)  $url"

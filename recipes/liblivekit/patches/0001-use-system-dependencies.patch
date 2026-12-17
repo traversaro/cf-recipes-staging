@@ -5,7 +5,7 @@ runtime has one registry of .proto files per process: with a shared libprotobuf,
 as room.proto or track.proto could clash with those of the application, which aborts it.
 
 UniFFI: use the release library if it has the metadata, instead of a second build for debug,
-and run the generator on the build machine when cross compiling.
+and an installed generator instead of downloading it.
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
@@ -99,15 +99,43 @@ and run the generator on the build machine when cross compiling.
    add_custom_command(
      OUTPUT "${LIVEKIT_UNIFFI_METADATA_LIBRARY}"
      COMMAND "${CMAKE_COMMAND}"
-@@ -71,7 +71,7 @@ add_custom_command(
+@@ -57,6 +57,20 @@ else()
+   add_custom_target(build_livekit_ffi_metadata)
+ endif()
+ 
++set(LIVEKIT_UNIFFI_BINDGEN_CPP "" CACHE FILEPATH "Installed uniffi-bindgen-cpp, by default it is downloaded")
++if(LIVEKIT_UNIFFI_BINDGEN_CPP)
++  set(_bindgen_command "${LIVEKIT_UNIFFI_BINDGEN_CPP}")
++else()
++  set(_bindgen_command "${CMAKE_COMMAND}" -E env
++          "CARGO_TARGET_DIR=${RUST_ROOT}/target/bindgens"
++          "CARGO_ENCODED_RUSTFLAGS="
++          "RUSTFLAGS="
++          "${CARGO_EXECUTABLE}" run --locked
++          --package bindgens
++          --bin uniffi-bindgen-cpp
++          --)
++endif()
++
+ # Keep Cargo invocations serialized on fresh runners, and ensure the selected
+ # livekit-ffi library exists before it is inspected on Windows and macOS.
+ add_dependencies(build_livekit_ffi_metadata build_rust_ffi)
+@@ -71,14 +85,7 @@ add_custom_command(
            "${LIVEKIT_UNIFFI_CPP_GENERATED_DIR}" "${LIVEKIT_UNIFFI_CPP_SOURCE}"
    COMMAND "${CMAKE_COMMAND}" -E make_directory
            "${LIVEKIT_UNIFFI_CPP_GENERATED_DIR}"
 -  COMMAND "${CMAKE_COMMAND}" -E env
-+  COMMAND "${CMAKE_COMMAND}" -E env --unset=CARGO_BUILD_TARGET
-           "CARGO_TARGET_DIR=${RUST_ROOT}/target/bindgens"
-           "CARGO_ENCODED_RUSTFLAGS="
-           "RUSTFLAGS="
+-          "CARGO_TARGET_DIR=${RUST_ROOT}/target/bindgens"
+-          "CARGO_ENCODED_RUSTFLAGS="
+-          "RUSTFLAGS="
+-          "${CARGO_EXECUTABLE}" run --locked
+-          --package bindgens
+-          --bin uniffi-bindgen-cpp
+-          --
++  COMMAND ${_bindgen_command}
+           --library "${LIVEKIT_UNIFFI_METADATA_LIBRARY}"
+           --out-dir "${LIVEKIT_UNIFFI_CPP_GENERATED_DIR}"
+   COMMAND "${CMAKE_COMMAND}"
 --- a/src/tests/CMakeLists.txt
 +++ b/src/tests/CMakeLists.txt
 @@ -7,6 +7,9 @@ cmake_minimum_required(VERSION 3.25)

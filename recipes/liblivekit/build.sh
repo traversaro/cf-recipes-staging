@@ -19,6 +19,8 @@ export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=${CONDA_BUILD_SYSROOT}"
 # the bundled copy, see patches/rust-0002
 find client-sdk-rust/soxr-sys/src -name '*.[ch]' -delete
 
+# it runs on the build machine
+env -u CARGO_BUILD_TARGET cargo install --locked --path uniffi-bindgen-cpp/bindgen --root "${SRC_DIR}/tools"
 # The generator of the UniFFI bindings reads these symbols, they are removed at the end
 [[ "${target_platform}" == linux-* ]] && export CARGO_PROFILE_RELEASE_STRIP=none
 
@@ -30,6 +32,7 @@ cmake ${CMAKE_ARGS} -S . -B build -G Ninja \
   -DLIVEKIT_USE_SYSTEM_PROTOBUF=ON \
   -DLIVEKIT_USE_SYSTEM_DEPS=ON \
   -DLIVEKIT_FFI_UNSTRIPPED=ON \
+  -DLIVEKIT_UNIFFI_BINDGEN_CPP="${SRC_DIR}/tools/bin/uniffi-bindgen-cpp" \
   -DRUST_TARGET_TRIPLE="${CARGO_BUILD_TARGET}" \
   -DLIVEKIT_BUILD_TESTS="${run_tests}"
 cmake --build build

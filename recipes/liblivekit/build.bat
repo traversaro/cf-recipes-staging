@@ -18,9 +18,12 @@ set "CARGO_TARGET_DIR=%SRC_DIR%\t"
 :: the bundled copy, see patches/rust-0002
 del /s /q client-sdk-rust\soxr-sys\src\*.c client-sdk-rust\soxr-sys\src\*.h
 
+cargo install --locked --path uniffi-bindgen-cpp\bindgen --root tools
+if errorlevel 1 exit /b 1
 cmake %CMAKE_ARGS% -S . -B build -G Ninja ^
   -DLIVEKIT_VERSION="%PKG_VERSION%" ^
   -DLIVEKIT_USE_SYSTEM_DEPS=ON ^
+  -DLIVEKIT_UNIFFI_BINDGEN_CPP="%SRC_DIR:\=/%/tools/bin/uniffi-bindgen-cpp.exe" ^
   -DRUST_TARGET_TRIPLE="%CARGO_BUILD_TARGET%" ^
   -DLIVEKIT_BUILD_TESTS=ON
 if errorlevel 1 exit /b 1

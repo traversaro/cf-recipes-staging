@@ -1,7 +1,8 @@
 schema_version: 1
 
 # To update: the commit of rust-sdks is the client-sdk-rust submodule of the tag, the
-# protocol and libyuv are the submodules of rust-sdks.
+# protocol and libyuv are the submodules of rust-sdks. The commit of uniffi-bindgen-cpp is in
+# tools/bindgens/src/bin/uniffi-bindgen-cpp.rs of rust-sdks.
 # WebRTC: the branch is in webrtc-sys/libwebrtc/.gclient of rust-sdks, the last commit of
 # the branch when upstream built WEBRTC_TAG (in webrtc-sys/build/src/lib.rs) is used. Run
 # webrtc_sources.py for the other sources, and compare patches/webrtc/*livekit* with
@@ -36,6 +37,10 @@ source:
     rev: 917276084a49be726c90292ff0a6b0a3d571a6af
     depth: 1
     target_directory: client-sdk-rust/yuv-sys/libyuv
+  # generates C++ code for the functions that livekit-ffi exports with UniFFI
+  - url: https://github.com/livekit/uniffi-bindgen-cpp/archive/e558880e4bd8835beb2c65f92d4195c7985ecdcc.tar.gz
+    sha256: 06503b33bf7f8f8b3deadb3d743840f5a249d9a94c031ad9ddd72ed85df7e5bf
+    target_directory: uniffi-bindgen-cpp
   # Git LFS file used by the tests, the archive only has a pointer to it
   - url: https://github.com/livekit/client-sdk-cpp/raw/refs/tags/v${{ version }}/data/welcome.wav
     sha256: e5a61a07be0392ac689876d33b92b75dc73442217188ff5d7ed23e7597d1ae98
