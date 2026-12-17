@@ -73,7 +73,8 @@ livekit-server (Go)                          new feedstock
   first version of this prototype had a shared `livekit-libwebrtc` package, see the history
   of the pull request.
 * The price is compiling about 2300 C++ files in both feedstocks, for each release and
-  platform.
+  platform. With the tests a build takes 30-40 minutes on Linux and osx-arm64, about 65 on
+  Windows and 100 on osx-64.
 * **Sources**: the `webrtc-sdk` fork with the patches of LiveKit. Of the ~60 repositories of
   a WebRTC checkout 10 are enough. GitHub sources are archives with a sha256; the others
   are git commits, because googlesource.com archives are not reproducible.
@@ -117,7 +118,7 @@ Results in the CI:
 | | linux-64 | linux-aarch64 | osx-64 | osx-arm64 | win-64 |
 |---|---|---|---|---|---|
 | `livekit-server`, Go packages with tests | 35 | 35 | 35 | 35 | 33 (`-short`) |
-| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | @@OSX64@@ | 234 passed, 3 skipped | 231 passed, 6 skipped |
+| `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | 233 passed, 3 skipped | 234 passed, 3 skipped | 231 passed, 6 skipped |
 | `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | - | 357 passed | - |
 | `liblivekit`, integration | 60 passed | 60 passed | - | 60 passed | - |
 
@@ -131,9 +132,11 @@ The tests that do not run are listed by name with the reason in the recipes:
   is not on conda-forge.
 * Python, on osx-64: `test_full_reconnect_preserves_local_publication_object` publishes a
   video of 2x2 pixels. If WebRTC scales it down for a slow machine the width is 0, and it
-  aborts. Other video tests that depend on timing are repeated there: in 24 runs each, the
-  two tests of encrypted video failed 4 times of 48 with the current conda-forge package
-  and 8 of 48 with this one.
+  aborts. Other video tests that depend on timing may be repeated there. On a loaded
+  machine the two tests of encrypted video failed 4 times of 48 with the current
+  conda-forge package and 8 of 48 with this one, with the same message. One early build had
+  a segmentation fault in one of these tests; it did not come back in 360 runs of these
+  tests and 30 of the complete suite.
 * Server, on Windows: tests that depend on Unix file modes, error codes or the clock
   resolution.
 * Server: the tests that start Docker containers.
