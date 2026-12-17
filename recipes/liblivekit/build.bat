@@ -38,7 +38,7 @@ set "PATH=%LIBRARY_BIN%;%PATH%"
 build\bin\livekit_unit_tests
 if %errorlevel% neq 0 exit /b 1
 python "%RECIPE_DIR%\tests\with_livekit_server.py" build\bin\livekit_integration_tests ^
-  --gtest_filter=-PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally
+  --gtest_filter=-PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally:*.PublishesAndReceivesFramesEndToEnd/MultiPacket
 if %errorlevel% neq 0 exit /b 1
 endlocal
 

@@ -142,6 +142,11 @@ The tests that do not run are listed by name with the reason in the recipes:
   for a replaced schema (livekit 1.14.0); upstream tests this release with 1.13.3.
 * C++ `ServerDeletedRoomDisconnectsAndTearsDownLocally`: calls `lk`, the LiveKit CLI, that
   is not on conda-forge.
+* C++ `PublishesAndReceivesFramesEndToEnd/MultiPacket`: sends data frames of 196 kB, in 13
+  packets that are not sent again if they are lost. It failed in 4 of 14 runs on linux-64: in
+  the one with a log all the 298 frames arrived without the last packets (8 to 11 of 13). It
+  never failed on a local machine (120 runs). Three other tests send encrypted frames of this
+  size, and the variant of the test with small frames runs too.
 * Python, on osx-64, `test_e2ee_per_participant` and `test_e2ee_shared_key` (encrypted
   video): they change the key and wait 15 s for the receivers to report it. On a loaded
   machine the report does not always arrive: they failed 4 times of 48 with the current
@@ -158,12 +163,6 @@ The tests that do not run are listed by name with the reason in the recipes:
 * Server: `TestFirstAnswerMissedDuringICERestart` and `TestForwardSampleBuffer_Concurrent`
   depend on timing. With the unmodified upstream sources they failed in 2 of 8 runs and, on
   a loaded machine, in 74 of 600.
-
-Some tests of the C++ SDK send data frames of 196 kB, about 160 packets, over a channel that
-does not send lost packets again and does not keep the order: one lost or late packet loses
-the frame. With 1.9.0 one of them failed in 3 of 12 runs on linux-64, and all four in 1 of 3 on
-osx-64, with no frame in 15 s; the cause is not known. With 1.13.2 it has not failed, also not
-in 120 runs on a local machine. The log of the build now shows the reason for each lost frame.
 
 ## Review comments that shaped the recipes
 
