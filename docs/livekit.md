@@ -146,7 +146,8 @@ The tests that do not run are listed by name with the reason in the recipes:
   packets that are not sent again if they are lost. It failed in 4 of 14 runs on linux-64: in
   the one with a log all the 298 frames arrived without the last packets (8 to 11 of 13). It
   never failed on a local machine (120 runs). Three other tests send encrypted frames of this
-  size, and the variant of the test with small frames runs too.
+  size: they are skipped only on osx-64, where they failed in 2 of 4 runs for the same reason.
+  The variant of the test with small frames runs everywhere.
 * Python, on osx-64, `test_e2ee_per_participant` and `test_e2ee_shared_key` (encrypted
   video): they change the key and wait 15 s for the receivers to report it. On a loaded
   machine the report does not always arrive: they failed 4 times of 48 with the current

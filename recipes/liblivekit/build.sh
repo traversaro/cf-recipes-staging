@@ -45,9 +45,12 @@ if [[ "${run_tests}" == ON ]]; then
   #   it since 1.14.0 (livekit/livekit#5183), upstream tests this release with 1.13.3
   # * ServerDeletedRoom calls the LiveKit CLI (lk), that is not on conda-forge
   # * MultiPacket sends data frames of 196 kB, in 13 packets that are not sent again if they
-  #   are lost. On some Linux machines of the CI the last packets of every frame are lost
-  python "${RECIPE_DIR}/tests/with_livekit_server.py" build/bin/livekit_integration_tests \
-    --gtest_filter='-PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails:RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally:*.PublishesAndReceivesFramesEndToEnd/MultiPacket'
+  #   are lost. On some machines of the CI packets of every frame are lost. On the Intel
+  #   machines of macOS, that are slow, this also happens in the tests of encrypted frames
+  skip='PlatformAudioIntegrationTest.*:DataTrackE2ETest.DefineDuplicateSchemaFails'
+  skip+=':RoomTest.ServerDeletedRoomDisconnectsAndTearsDownLocally:*.PublishesAndReceivesFramesEndToEnd/MultiPacket'
+  [[ "${target_platform}" == osx-64 ]] && skip+=':*.PublishesAndReceivesEncryptedFramesEndToEnd*'
+  python "${RECIPE_DIR}/tests/with_livekit_server.py" build/bin/livekit_integration_tests --gtest_filter="-${skip}"
 fi
 
 cmake --install build
