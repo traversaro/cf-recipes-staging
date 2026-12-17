@@ -56,6 +56,7 @@ source:
     patches:
       - patches/webrtc/build-0001-livekit-disable-crel.patch
       - patches/webrtc/build-0002-system-libvpx-header.patch
+      - patches/webrtc/build-0003-windows.patch
   - git: https://chromium.googlesource.com/chromium/src/buildtools
     rev: aec4f3c79e5af648386819cbe7f6e67206385ece
     depth: 1
@@ -96,12 +97,22 @@ source:
     rev: a8060b7bea06166ac541ce97670053882375e309
     depth: 1
     target_directory: webrtc/third_party/perfetto
+  - if: win
+    then:
+      # not on conda-forge for Windows
+      - git: https://chromium.googlesource.com/webm/libvpx.git
+        rev: 9a7674e1a83d1261a49776c8794b87c9bccc85d7
+        depth: 1
+        target_directory: webrtc/third_party/libvpx/source/libvpx
+      # only used while compiling, for BoringSSL and libvpx
+      - git: https://chromium.googlesource.com/chromium/deps/nasm.git
+        rev: af5eeeb054bebadfbb79c7bcd100a95e2ad4525f
+        depth: 1
+        target_directory: webrtc/third_party/nasm
 
 build:
   number: 0
-  # Windows: not done yet, see docs/livekit.md
-  skip: win
-  script: build.sh
+  script: build
 
 requirements:
   build:
@@ -109,6 +120,8 @@ requirements:
     - ${{ compiler('c') }}
     - ${{ compiler('cxx') }}
     - ${{ compiler('rust') }}
+    - if: win
+      then: clang 23.*  # see variants.yaml
     - cargo-bundle-licenses
     - cmake
     - libclang
@@ -129,11 +142,14 @@ requirements:
     - fmt
     - gtest
     - libabseil
-    - libcurl
     - libprotobuf
     - nlohmann_json
-    - openssl
     - soxr
+    - spdlog
+    - if: unix
+      then: libcurl
+    - if: linux
+      then: openssl
     # used by WebRTC
     - aom
     - dav1d-devel
@@ -153,7 +169,6 @@ requirements:
         - alsa-lib
         - libva
         - pulseaudio-client
-    - spdlog
   run_exports:
     # upstream does not promise a stable ABI, and the library has no SOVERSION
     - ${{ pin_subpackage("liblivekit", upper_bound="x.x.x") }}
@@ -173,12 +188,20 @@ tests:
         - livekit/livekit.h
       lib:
         - livekit
-        - livekit_ffi
+        - if: unix
+          then: livekit_ffi
+      files:
+        - if: win
+          then: Library/bin/livekit_ffi.dll
   - script:
       - cmake-package-check LiveKit --targets LiveKit::livekit
-      - cmake -S tests/consumer -B build -G Ninja $CMAKE_ARGS
+      - if: unix
+        then: cmake -S tests/consumer -B build -G Ninja $CMAKE_ARGS
+        else: cmake -S tests/consumer -B build -G Ninja %CMAKE_ARGS% -DCMAKE_BUILD_TYPE=Release
       - cmake --build build
-      - ./build/consumer
+      - if: unix
+        then: ./build/consumer
+        else: build\consumer
     files:
       recipe:
         - tests/consumer/
@@ -218,6 +241,10 @@ about:
     - webrtc/third_party/perfetto/LICENSE
     - webrtc/third_party/pffft/LICENSE
     - webrtc/third_party/rnnoise/COPYING
+    - if: win
+      then:
+        - webrtc/third_party/libvpx/source/libvpx/LICENSE
+        - webrtc/third_party/libvpx/source/libvpx/PATENTS
   documentation: https://docs.livekit.io
   repository: https://github.com/livekit/client-sdk-cpp
 

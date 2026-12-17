@@ -2,6 +2,8 @@
 # with the same compiler: Abseil's types in the interface have attributes that change the
 # calling convention and that GCC and MSVC ignore. On Linux Clang has the same C++ ABI as
 # the default GCC, the library uses libstdc++.
+# On Windows Clang needs the headers and libraries of vs, the default: the .bat files
+# select clang-cl.
 c_compiler:
   - if: unix
     then: clang

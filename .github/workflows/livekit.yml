@@ -73,6 +73,8 @@ jobs:
           - { recipe: liblivekit, platform: linux-64, os: ubuntu-latest }
           - { recipe: liblivekit, platform: linux-aarch64, os: ubuntu-24.04-arm }
           - { recipe: liblivekit, platform: osx-arm64, os: macos-15 }
+          - { recipe: liblivekit, platform: osx-64, os: macos-15-intel }
+          - { recipe: liblivekit, platform: win-64, os: windows-2025 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup

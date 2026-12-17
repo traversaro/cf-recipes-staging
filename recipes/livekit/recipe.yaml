@@ -196,13 +196,15 @@ tests:
   - script:
       - if: not (osx and x86_64)
         then: python tests/with_livekit_server.py pytest -v --timeout=300 tests/rtc livekit-rtc/tests
-        # The Intel machines of the CI are slow, and some video tests depend on timing: they
-        # also fail now and then with the library that upstream distributes. The deselected
-        # test sends frames of 2x2 pixels: scaled down for a slow machine the width is 0, and
-        # WebRTC aborts.
+        # The Intel machines of the CI are slow, and some video tests depend on timing.
+        # Not run: the tests of encrypted video, that under load also fail with the library
+        # that upstream distributes, and a test that sends frames of 2x2 pixels: scaled down
+        # for a slow machine the width is 0, and WebRTC aborts.
         else: >-
           python tests/with_livekit_server.py pytest -v --timeout=300 --reruns 3
           --deselect tests/rtc/test_e2e.py::test_full_reconnect_preserves_local_publication_object
+          --ignore livekit-rtc/tests/test_e2ee_per_participant.py
+          --ignore livekit-rtc/tests/test_e2ee_shared_key.py
           tests/rtc livekit-rtc/tests
     files:
       source:
