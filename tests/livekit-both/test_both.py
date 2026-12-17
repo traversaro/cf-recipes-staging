@@ -39,7 +39,9 @@ def test_cpp_application(order):
 @pytest.mark.parametrize("order", ["cp", "pc"])
 def test_symbols(order):
     _, output = run(str(BUILD / "cpp_app"), order, PYTHONHOME=sys.prefix, LD_DEBUG="bindings")
-    pairs = re.findall(r"binding file (\S*livekit_ffi\S*) \[0\] to (\S*livekit_ffi\S*) \[0\].* symbol `([^']*)'", output)
-    assert pairs
-    wrong = {symbol for a, b, symbol in pairs if os.path.realpath(a) != os.path.realpath(b)}
+    pairs = set(re.findall(r"binding file (\S+) \[0\] to (\S+) \[0\]: \w+ symbol `([^']*)'", output))
+    ffi = [(a, b, symbol) for a, b, symbol in pairs if re.search("livekit(_cpp)?_ffi", a)]
+    assert len({os.path.realpath(a) for a, _, _ in ffi}) == 2, "both libraries have to be loaded"
+    wrong = {symbol for a, b, symbol in ffi
+             if re.search("livekit(_cpp)?_ffi", b) and os.path.realpath(a) != os.path.realpath(b)}
     assert not wrong, f"{len(wrong)} functions of one library run the code of the other"

@@ -193,6 +193,8 @@ Upstream:
 * `rust-sdks`: system libraries for WebRTC and libsoxr, `-Bsymbolic` on Linux, and the install
   name on macOS. Without the last one `liblivekit.dylib` loads `liblivekit_ffi.dylib` from the build directory.
 * `client-sdk-cpp` and `python-sdks`: different names for their `livekit_ffi`.
+* `rust-sdks`: do not export the 399 functions of the `cxx` bridge, only `livekit_ffi` itself
+  uses them. And several callbacks, so that one library can serve both SDKs.
 * `livekit`: the two tests that depend on timing.
 
 ## Not done

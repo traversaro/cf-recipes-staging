@@ -5,6 +5,7 @@ Usage: py_app.py ORDER LIBRARY
 
 import ctypes
 import os
+import re
 import sys
 
 import psutil
@@ -17,7 +18,7 @@ def ffi_libraries():
         paths = [dyld._dyld_get_image_name(i).decode() for i in range(dyld._dyld_image_count())]
     else:
         paths = [m.path for m in psutil.Process().memory_maps()]
-    return sorted({os.path.realpath(p) for p in paths if "livekit_ffi" in p})
+    return sorted({os.path.realpath(p) for p in paths if re.search("livekit(_cpp)?_ffi", p)})
 
 
 order, library = sys.argv[1:]
