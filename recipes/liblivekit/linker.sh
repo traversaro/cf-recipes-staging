@@ -3,7 +3,7 @@
 # rustc writes the list of the exported functions in a version script.
 for arg in "$@"; do
   case "${arg}" in
-    -Wl,--version-script=*) sed -i '/cxxbridge/d' "${arg#*=}" ;;
+    -Wl,--version-script=*) sed -i '/cxxbridge1\$/d' "${arg#*=}" ;;
   esac
 done
 exec "${CLANG}" "$@"
