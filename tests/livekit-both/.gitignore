@@ -1,0 +1,4 @@
+build/
+channel
+.pixi/
+pixi.lock

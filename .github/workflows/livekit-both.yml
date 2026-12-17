@@ -1,0 +1,45 @@
+name: livekit-both
+
+# The C++ and the Python SDK in the same process, with the packages of a run of livekit.yml
+on:
+  pull_request:
+    paths:
+      - "tests/livekit-both/**"
+      - ".github/workflows/livekit-both.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    name: both SDKs (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          - { platform: osx-64, os: macos-15-intel }
+          - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2025 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: conda-*livekit*
+          path: tests/livekit-both/channel
+          merge-multiple: true
+          run-id: 50009522086
+          github-token: ${{ github.token }}
+      - name: Test
+        shell: bash
+        working-directory: tests/livekit-both
+        run: |
+          pixi exec --spec rattler-index -- rattler-index fs channel
+          pixi run test

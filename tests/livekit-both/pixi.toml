@@ -1,0 +1,22 @@
+# `channel` has the packages to test. Usage: pixi run test
+[workspace]
+name = "livekit-both"
+channels = ["./channel", "conda-forge"]
+channel-priority = "strict"
+platforms = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64", "win-64"]
+
+[dependencies]
+cmake = "*"
+cxx-compiler = "*"
+liblivekit = "*"
+livekit = "*"
+livekit-server = "*"
+ninja = "*"
+psutil = "*"
+pytest = "*"
+python = "3.13.*"
+
+[tasks]
+configure = "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release"
+build = { cmd = "cmake --build build", depends-on = ["configure"] }
+test = { cmd = "python ../../recipes/liblivekit/tests/with_livekit_server.py python -m pytest -v test_both.py", depends-on = ["build"] }
