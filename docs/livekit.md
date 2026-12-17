@@ -73,7 +73,7 @@ livekit-server (Go)                          new feedstock
   (M150): the sources, the patches and `build_webrtc.*` are identical in the two recipes.
 * The price is compiling about 2300 C++ files in both feedstocks, for each release and
   platform. With the tests a build takes 30-40 minutes on Linux and osx-arm64, about 65 on
-  Windows and 100 on osx-64.
+  Windows and 100-150 on osx-64.
 * **Sources**: the `webrtc-sdk` fork with the patches of LiveKit. Of the ~60 repositories of
   a WebRTC checkout 10 are enough. GitHub sources are archives with a sha256; the others
   are git commits, because googlesource.com archives are not reproducible.
@@ -136,8 +136,9 @@ Results in the CI:
 |---|---|---|---|---|---|
 | `livekit-server`, Go packages with tests | 35 | 35 | 35 | 35 | 33 (`-short`) |
 | `livekit` | 218 passed, 19 skipped | 218 passed, 19 skipped | 231 passed, 3 skipped | 234 passed, 3 skipped | 231 passed, 6 skipped |
-| `liblivekit`, unit | 352 passed, 5 skipped | 352 passed, 5 skipped | 357 passed | 357 passed | 356 passed, 1 skipped |
-| `liblivekit`, integration | 60 passed | 60 passed | - | 60 passed | 60 passed |
+| `liblivekit`, unit | 359 passed, 5 skipped | 359 passed, 5 skipped | 364 passed | 364 passed | 363 passed, 1 skipped |
+| `liblivekit`, integration | 68 passed | 68 passed | 65 passed | 68 passed | 68 passed |
+| Both SDKs in one process | 12 passed | 12 passed | 10 passed | 10 passed | 10 passed |
 
 The tests that do not run are listed by name with the reason in the recipes:
 
