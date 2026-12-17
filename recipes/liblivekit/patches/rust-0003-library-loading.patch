@@ -1,19 +1,15 @@
 Link a library that can be loaded together with the one of the Python SDK
 
-Another name: see 0002-library-name.patch.
+Another name of the library and of its functions: see 0002-library-name.patch.
 
 macOS: set the install name when the library is linked. By default it is the path in the
 build directory, and the libraries linked to it look for it there. The CMake files of
 client-sdk-cpp replace target/release/deps/..., but recent versions of Cargo use another
 directory.
 
-Linux: use the functions of this library itself (-Bsymbolic). The libraries of the C++ and the
-Python SDK export functions with the same names: a C++ application that uses the C++ SDK and
-embeds Python would mix two versions.
-
 --- a/livekit-ffi/Cargo.toml
 +++ b/livekit-ffi/Cargo.toml
-@@ -179,4 +179,5 @@ android = { no-default-features = true,
+@@ -179,4 +179,5 @@
  dart = { no-default-features = true, features = ["core-modules"], crate-type = "cdylib" }
  
  [lib]
@@ -21,14 +17,7 @@ embeds Python would mix two versions.
  crate-type = ["lib", "staticlib", "cdylib"]
 --- a/livekit-ffi/build.rs
 +++ b/livekit-ffi/build.rs
-@@ -64,12 +64,14 @@ mod room_apis {
-             "windows" => {}
-             "linux" => {
-                 println!("cargo:rustc-link-lib=static=webrtc");
-+                println!("cargo:rustc-cdylib-link-arg=-Wl,-Bsymbolic");
-             }
-             "android" => {
-                 webrtc_sys_build::configure_jni_symbols().unwrap();
+@@ -70,6 +70,7 @@
              }
              "macos" | "ios" => {
                  println!("cargo:rustc-link-arg=-ObjC");
@@ -36,3 +25,38 @@ embeds Python would mix two versions.
              }
              _ => {
                  panic!("Unsupported target, {}", target_os);
+--- a/livekit-ffi/src/room_apis/cabi.rs
++++ b/livekit-ffi/src/room_apis/cabi.rs
+@@ -30,7 +30,7 @@
+ /// # Safety
+ ///
+ /// The foreign language must only provide valid pointers
+-#[no_mangle]
++#[export_name = "livekit_cpp_ffi_initialize"]
+ pub unsafe extern "C" fn livekit_ffi_initialize(
+     cb: FfiCallbackFn,
+     capture_logs: bool,
+@@ -53,7 +53,7 @@
+ /// # Safety
+ ///
+ /// The foreign language must only provide valid pointers
+-#[no_mangle]
++#[export_name = "livekit_cpp_ffi_request"]
+ pub unsafe extern "C" fn livekit_ffi_request(
+     data: *const u8,
+     len: usize,
+@@ -104,12 +104,12 @@
+     }
+ }
+ 
+-#[no_mangle]
++#[export_name = "livekit_cpp_ffi_drop_handle"]
+ pub extern "C" fn livekit_ffi_drop_handle(handle_id: FfiHandleId) -> bool {
+     FFI_SERVER.drop_handle(handle_id)
+ }
+ 
+-#[no_mangle]
++#[export_name = "livekit_cpp_ffi_dispose"]
+ pub extern "C" fn livekit_ffi_dispose() {
+     FFI_SERVER.async_runtime.block_on(FFI_SERVER.dispose());
+ }

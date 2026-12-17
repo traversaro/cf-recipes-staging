@@ -6,7 +6,7 @@ cp lfs/welcome.wav data/
 if [[ "${target_platform}" == linux-* ]]; then
   # The activation script of Rust selects GCC
   target="${CARGO_BUILD_TARGET//-/_}"
-  export "CC_${target}=${CLANG}" "CXX_${target}=${CXX}" "CARGO_TARGET_${target^^}_LINKER=${CLANG}"
+  export "CC_${target}=${CLANG}" "CXX_${target}=${CXX}" "CARGO_TARGET_${target^^}_LINKER=${RECIPE_DIR}/linker.sh"
   export CC="${CLANG}"
 fi
 

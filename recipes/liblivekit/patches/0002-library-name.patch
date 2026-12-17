@@ -1,7 +1,8 @@
-Give the Rust library another name than in the Python SDK
+Give the Rust library and its C functions other names than in the Python SDK
 
 Windows and macOS use a library that is already loaded if it has the same name. Without this,
 if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of another version.
+On Linux this can happen for each function.
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
@@ -43,7 +44,17 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
    
    set_target_properties(livekit_ffi PROPERTIES
      IMPORTED_CONFIGURATIONS "Debug;Release;RelWithDebInfo;MinSizeRel"
-@@ -572,16 +572,16 @@ if(LIVEKIT_IS_TOPLEVEL)
+@@ -493,6 +493,9 @@ set_target_properties(livekit PROPERTIES
+   VISIBILITY_INLINES_HIDDEN ON
+ )
+ target_compile_definitions(livekit PRIVATE LIVEKIT_BUILDING_SDK=1)
++foreach(_function initialize request drop_handle dispose)
++  target_compile_definitions(livekit PRIVATE livekit_ffi_${_function}=livekit_cpp_ffi_${_function})
++endforeach()
+ 
+ # Linker-level safe guard for Linux: even if a static-archive object
+ # slipped through with default visibility, --exclude-libs,ALL strips it from
+@@ -572,16 +575,16 @@ if(LIVEKIT_IS_TOPLEVEL)
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
                "$<TARGET_FILE:livekit_ffi>"
@@ -64,7 +75,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
      )
    elseif(APPLE)
      # macOS: copy .dylib
-@@ -589,29 +589,29 @@ if(LIVEKIT_IS_TOPLEVEL)
+@@ -589,29 +592,29 @@ if(LIVEKIT_IS_TOPLEVEL)
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
                "$<TARGET_FILE:livekit_ffi>"
@@ -106,7 +117,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
        VERBATIM
      )
    else()
-@@ -620,8 +620,8 @@ if(LIVEKIT_IS_TOPLEVEL)
+@@ -620,8 +623,8 @@ if(LIVEKIT_IS_TOPLEVEL)
        TARGET livekit POST_BUILD
        COMMAND ${CMAKE_COMMAND} -E copy
                "$<TARGET_FILE:livekit_ffi>"
@@ -117,7 +128,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
      )
    endif()
  endif()
-@@ -753,7 +753,7 @@ if(APPLE)
+@@ -753,7 +756,7 @@ if(APPLE)
      set(_libdir "${_prefix}/lib")
  
      set(_livekit "${_libdir}/liblivekit.dylib")
@@ -126,7 +137,7 @@ if a process loads the Python SDK first the C++ SDK uses its livekit_ffi, of ano
  
      message(STATUS "macOS fixup: prefix=${_prefix}")
      message(STATUS "macOS fixup: libdir=${_libdir}")
-@@ -769,18 +769,18 @@ if(APPLE)
+@@ -769,18 +772,18 @@ if(APPLE)
  
      # Make the dylib's "id" relocatable
      execute_process(

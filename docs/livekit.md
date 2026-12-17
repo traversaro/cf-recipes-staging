@@ -99,14 +99,19 @@ livekit-server (Go)                          new feedstock
 * One copy for both would not work in a single process anyway: the library has one callback
   for the events, and the SDK that starts last gets the events of both. When this happened by
   accident the process ended with `FFI Panic`.
-* So the two copies have to stay apart. They export 403 functions with the same names: the C
-  API, and the bridge between Rust and WebRTC that the `cxx` crate generates (mangled Rust
-  functions, WebRTC and BoringSSL are not exported). With the names of upstream, on Windows and
-  macOS the C++ SDK used the library of the Python SDK if that was loaded first, and on Linux
-  163 functions of the Python library ran the code of the C++ one in an application linked to
-  `liblivekit`. Here the library of the C++ SDK is called `livekit_cpp_ffi`, and on Linux both
-  are linked with `-Bsymbolic`. [`tests/livekit-both`](../tests/livekit-both) makes calls with
-  both SDKs in one process.
+* So the two copies have to stay apart. With the names of upstream they were mixed: on Windows
+  and macOS the C++ SDK used the library of the Python SDK if that was loaded first, and on
+  Linux 163 functions of the Python library ran the code of the C++ one in an application
+  linked to `liblivekit`. The fix is only in the C++ SDK, so it also works with the packages of
+  PyPI. There:
+  * the library is called `livekit_cpp_ffi`, and its 4 C functions `livekit_cpp_ffi_*`;
+  * on Linux the 399 functions of the bridge between Rust and WebRTC, that the `cxx` crate
+    generates with fixed names, are not exported. Nothing uses them from outside, but `rustc`
+    has no option for this: [`linker.sh`](../recipes/liblivekit/linker.sh) removes them from the
+    list that it gives to the linker.
+
+  Mangled Rust functions, WebRTC and BoringSSL are not exported by any of the two.
+  [`tests/livekit-both`](../tests/livekit-both) makes calls with both SDKs in one process.
 * libsoxr comes from conda-forge. Rust crates are linked statically as usual, with their
   licences collected by `cargo-bundle-licenses`.
 * C++: Protobuf, Abseil, spdlog, nlohmann_json and GoogleTest from conda-forge instead
@@ -191,9 +196,9 @@ The tests that do not run are listed by name with the reason in the recipes:
 Upstream:
 
 * `client-sdk-cpp`: the CMake options of `0001-use-system-dependencies.patch`.
-* `rust-sdks`: system libraries for WebRTC and libsoxr, `-Bsymbolic` on Linux, and the install
+* `rust-sdks`: system libraries for WebRTC and libsoxr, and the install
   name on macOS. Without the last one `liblivekit.dylib` loads `liblivekit_ffi.dylib` from the build directory.
-* `client-sdk-cpp` and `python-sdks`: different names for their `livekit_ffi`.
+* `client-sdk-cpp` and `python-sdks`: different names for their `livekit_ffi` and its functions.
 * `rust-sdks`: do not export the 399 functions of the `cxx` bridge, only `livekit_ffi` itself
   uses them. And several callbacks, so that one library can serve both SDKs.
 * `livekit`: the two tests that depend on timing.

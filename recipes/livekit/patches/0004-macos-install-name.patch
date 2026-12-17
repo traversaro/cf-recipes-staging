@@ -1,0 +1,14 @@
+macOS: set the install name of liblivekit_ffi when it is linked
+
+By default it is the path in the build directory.
+
+--- a/livekit-ffi/build.rs
++++ b/livekit-ffi/build.rs
+@@ -70,6 +70,7 @@
+             }
+             "macos" | "ios" => {
+                 println!("cargo:rustc-link-arg=-ObjC");
++                println!("cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/liblivekit_ffi.dylib");
+             }
+             _ => {
+                 panic!("Unsupported target, {}", target_os);
